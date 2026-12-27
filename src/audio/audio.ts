@@ -44,7 +44,7 @@ export class Audio {
     this.wet.buffer = ir;
     const send = c.createGain();
     send.gain.value = 0.2;
-    this.wet.connect(send).connect(this.master);
+    this.wet.connect(send).connect(this.sfx);
     this.apply();
     this.weather();
     this.score();
