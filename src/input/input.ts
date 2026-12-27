@@ -161,7 +161,7 @@ export class Input {
   /** Reads the gamepad once per frame. Returns true when a menu button was pressed. */
   poll(dt: number, sim: Sim): boolean {
     const g = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected && p.mapping === "standard");
-    if (!g) { this.pad = { x: 0, y: 0 }; return false; }
+    if (!g) { this.pad = { x: 0, y: 0 }; this.padHeld.clear(); return false; }
     const dead = (v: number) => (Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84);
     this.pad = { x: dead(g.axes[0]), y: -dead(g.axes[1]) };
     const rx = dead(g.axes[2]), ry = dead(g.axes[3]);
