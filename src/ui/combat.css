@@ -1,0 +1,26 @@
+#combat { position: absolute; inset: 0; }
+#combat > div { position: absolute; }
+#combat [data-c=boss] { left: 50%; top: 1.1em; width: min(24em, 44vw); transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity .4s; }
+#combat [data-c=boss].on { opacity: 1; }
+#combat [data-c=boss] b { font-size: 1.15em; font-weight: 600; }
+#combat [data-c=boss] i { display: block; height: .5em; margin-top: .25em; border-radius: 2px; background: #0b1118b0; box-shadow: 0 0 0 1px #ffffff2e; overflow: hidden; }
+#combat [data-c=boss] u { display: block; height: 100%; background: #e0592f; transform-origin: left; transition: transform .12s linear; }
+#combat [data-c=boss].open u { background: var(--brass); }
+#combat [data-c=meet] { left: var(--m); top: 7.6em; width: 15em; padding: .55em .8em; border-radius: 6px; background: #0b1118c4; color: #c9d1d0; line-height: 1.22; opacity: 0; transform: translateX(-12px); transition: opacity .25s, transform .25s; }
+#combat [data-c=meet].on { opacity: 1; transform: none; }
+#combat [data-c=meet] b { display: block; font-size: 1.25em; font-weight: 700; color: var(--brass); }
+#combat [data-c=warn] { left: 0; right: 0; top: 33%; text-align: center; font-size: 1.4em; font-weight: 600; color: #ffd9a0; opacity: 0; transition: opacity .2s; }
+#combat [data-c=warn].on { opacity: 1; }
+#combat [data-c=kit] { right: calc(1.3em + env(safe-area-inset-right, 0px)); bottom: calc(5.9em + env(safe-area-inset-bottom, 0px)); display: grid; justify-items: end; gap: .35em; }
+#combat [data-c=kit] span { display: flex; gap: .28em; }
+#combat [data-c=kit] i { width: .5em; height: .72em; border-radius: .12em .12em .22em .22em; background: #ff9a4a; box-shadow: 0 -.16em 0 -.13em #ffd9a0, 0 0 5px #ff7a2a88; }
+#combat [data-c=kit] i.gone { background: #ffffff24; box-shadow: none; }
+#combat [data-c=kit] em { display: block; width: 5em; height: .4em; border-radius: 2px; background: #0b1118b0; box-shadow: 0 0 0 1px #ffffff2e; overflow: hidden; }
+#combat [data-c=kit] u { display: block; height: 100%; background: #e0b98a; }
+#hit.blocked { --c: #9fb0b8; }
+#touch [data-a=throw] { right: 262px; bottom: 44px; }
+@media (pointer: coarse), (max-height: 480px) {
+  #combat [data-c=kit] { right: 50%; transform: translateX(50%); bottom: 6.3em; justify-items: center; }
+  #combat [data-c=meet] { width: 13em; top: 6.4em; }
+}
+@media (orientation: portrait) and (pointer: coarse) { #combat [data-c=kit] { bottom: 318px; } }

@@ -146,7 +146,7 @@ describe("the station", () => {
 const fend = (s: Sim) => {
   s.player.hp = 100;
   if (Math.floor(s.time * 60) % 20) return;
-  const z = s.zombies.find((m) => m.state === "chase" && Math.hypot(m.x - s.player.x, m.z - s.player.z) < 1.8);
+  const z = s.zombies.find((m) => (m.state === "chase" || m.state === "attack" || m.state === "act") && Math.hypot(m.x - s.player.x, m.z - s.player.z) < 1.8);
   if (z) s["damage"](z, 1e9, false, "gun", 0, 1);
 };
 

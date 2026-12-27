@@ -1,4 +1,4 @@
-import type { PerkId, WeaponId } from "./balance";
+import type { PerkId, SupplyId, WeaponId } from "./balance";
 
 export type ZoneId = "generator" | "radio" | "boathouse" | "quarters" | "yard" | "jetty";
 export type SolidKind =
@@ -33,6 +33,7 @@ export type StationDef = { x: number; z: number; nx: number; nz: number } & (
   | { type: "gun"; weapon: WeaponId; cost: number }
   | { type: "perk"; perk: PerkId }
   | { type: "bench" }
+  | { type: "supply"; supply: SupplyId }
 );
 export interface Area extends Rect { zone: ZoneId; name: string; y: number; roof: boolean }
 export interface Ramp extends Rect { axis: "x" | "z"; from: number; to: number }
@@ -75,6 +76,9 @@ export function groundAt(map: GameMap, x: number, z: number): number {
     if (within(r, x, z)) return r.from + (r.to - r.from) * (r.axis === "x" ? (x - r.x0) / (r.x1 - r.x0) : (z - r.z0) / (r.z1 - r.z0));
   return areaAt(map, x, z)?.y ?? 0;
 }
+
+/** What a falling object lands on: a floor, the land outside, or the sea bed. */
+export const landing = (map: GameMap, x: number, z: number): number => (z < -18 && !areaAt(map, x, z) ? WADE : groundAt(map, x, z));
 
 export const WALL_H = 3.4;
 export const WALL_T = 0.4;
@@ -245,6 +249,13 @@ export function buildMap(): GameMap {
     { type: "perk", perk: "iron", x: 19.35, z: -3.8, nx: -1, nz: 0 },
     { type: "perk", perk: "hands", x: -7.35, z: -15.8, nx: 1, nz: 0 },
     { type: "bench", x: 17.4, z: -17.35, nx: 0, nz: 1 },
+    { type: "gun", weapon: "longwatch", cost: 1200, x: 0, z: 5.78, nx: 0, nz: -1 },
+    { type: "gun", weapon: "halyard", cost: 1500, x: 14.22, z: 12, nx: 1, nz: 0 },
+    { type: "gun", weapon: "capstan", cost: 2400, x: 20.22, z: -5.2, nx: 1, nz: 0 },
+    { type: "gun", weapon: "petrel", cost: 2600, x: -4.6, z: -17.78, nx: 0, nz: 1 },
+    { type: "gun", weapon: "stormglass", cost: 4500, x: 19.78, z: -8.6, nx: -1, nz: 0 },
+    { type: "supply", supply: "flask", x: 7.78, z: -1.6, nx: -1, nz: 0 },
+    { type: "supply", supply: "vest", x: 8.22, z: -2.6, nx: 1, nz: 0 },
   ];
   for (const s of stations) {
     if (s.type === "perk") box(s.x, s.z, 0.9, 0.9, 0, 2, "machine");

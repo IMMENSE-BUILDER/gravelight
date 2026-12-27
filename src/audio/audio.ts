@@ -1,5 +1,6 @@
 import type { Beat } from "../sim/objectives";
 import type { Sim, SimEvent } from "../sim/sim";
+import { CombatAudio } from "./combat";
 
 interface Burst { type?: BiquadFilterType; f: number; to?: number; q?: number; gain: number; len: number; attack?: number; delay?: number }
 interface Tone { f: number; to?: number; wave?: OscillatorType; gain: number; len: number; attack?: number; delay?: number }
@@ -7,6 +8,7 @@ interface Tone { f: number; to?: number; wave?: OscillatorType; gain: number; le
 /** Every sound is synthesized here at runtime, so the game ships no audio files. */
 export class Audio {
   private ctx: AudioContext | null = null;
+  private readonly combat = new CombatAudio(this);
   private master!: GainNode;
   private sfx!: GainNode;
   private music!: GainNode;
@@ -63,7 +65,7 @@ export class Audio {
     if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume());
   }
 
-  private out(pan = 0, gain = 1): AudioNode {
+  out(pan = 0, gain = 1): AudioNode {
     const g = this.ctx!.createGain(), p = this.ctx!.createStereoPanner();
     g.gain.value = gain;
     p.pan.value = Math.max(-1, Math.min(1, pan));
@@ -81,7 +83,7 @@ export class Audio {
     return g;
   }
 
-  private burst(to: AudioNode, b: Burst): void {
+  burst(to: AudioNode, b: Burst): void {
     const c = this.ctx!, at = c.currentTime + (b.delay ?? 0), s = c.createBufferSource(), f = c.createBiquadFilter();
     s.buffer = this.noise;
     f.type = b.type ?? "bandpass";
@@ -93,7 +95,7 @@ export class Audio {
     s.stop(at + b.len + 0.02);
   }
 
-  private tone(to: AudioNode, o: Tone): void {
+  tone(to: AudioNode, o: Tone): void {
     const c = this.ctx!, at = c.currentTime + (o.delay ?? 0), s = c.createOscillator();
     s.type = o.wave ?? "sine";
     s.frequency.setValueAtTime(o.f, at);
@@ -142,7 +144,7 @@ export class Audio {
     this.drone = { gain, filter };
   }
 
-  private place(sim: Sim, x: number, z: number): { pan: number; gain: number } {
+  place(sim: Sim, x: number, z: number): { pan: number; gain: number } {
     const p = sim.player, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
     return { pan: ((dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)) / Math.max(1, d)) * 0.8, gain: 1 / (1 + d * d * 0.05) };
   }
@@ -196,15 +198,15 @@ export class Audio {
   }
 
   handle(e: SimEvent, sim: Sim): void {
-    if (!this.ctx) return;
+    if (!this.ctx || this.combat.handle(e, sim)) return;
     const to = this.out();
     switch (e.type) {
       case "shot": {
-        const k = { warden: 1, harrier: 0.75, breaker: 1.5 }[e.weapon];
+        const k = e.weapon === "breaker" ? 1.5 : e.weapon === "harrier" ? 0.75 : 1;
         this.burst(to, { type: "lowpass", f: 5200, to: 420, gain: 0.75 * Math.min(1.1, k), len: 0.13 + k * 0.06 });
         this.burst(to, { f: 1500, to: 300, q: 0.5, gain: 0.32, len: 0.32 * k, delay: 0.012 });
         this.tone(to, { f: 170 / k, to: 42, gain: 0.7 * Math.min(1.2, k), len: 0.12 + k * 0.05 });
-        if (e.upgraded) this.tone(to, { f: 1500, to: 240, wave: "square", gain: 0.07, len: 0.16 });
+        if (e.tier) this.tone(to, { f: 1500, to: 240, wave: "square", gain: 0.07, len: 0.16 });
         if (e.weapon === "breaker") for (const d of [0.34, 0.5]) this.burst(to, { f: 1900, q: 2, gain: 0.28, len: 0.06, delay: d });
         break;
       }
@@ -277,6 +279,7 @@ export class Audio {
     this.drone.gain.gain.setTargetAtTime(0.045 + tension * 0.06, t, 1.2);
     this.drone.filter.frequency.setTargetAtTime(150 + tension * 520, t, 1.2);
     if (!playing || p.dead) return;
+    this.combat.update(dt, sim, this.music);
     this.beat -= dt;
     if (p.hp < sim.maxHp * 0.5 && this.beat <= 0) {
       this.beat = 0.75;

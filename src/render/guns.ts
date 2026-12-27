@@ -1,27 +1,29 @@
 import * as THREE from "three";
-import type { WeaponId } from "../sim/balance";
+import type { Tier, WeaponId } from "../sim/balance";
+import { arsenalModel, isArsenal, TIER_GLOW } from "./arsenal";
 
 export interface GunModel { group: THREE.Group; muzzle: THREE.Vector3; sight: number; mag: THREE.Group; slide: THREE.Group; support: THREE.Vector3 }
 
-const mats = (upgraded: boolean) => ({
+export const mats = (upgraded: Tier) => ({
   steel: new THREE.MeshStandardMaterial({ color: upgraded ? 0x2b3f46 : 0x2c3034, roughness: 0.38, metalness: 0.75 }),
   worn: new THREE.MeshStandardMaterial({ color: 0x565c60, roughness: 0.32, metalness: 0.85 }),
   wood: new THREE.MeshStandardMaterial({ color: upgraded ? 0x2e1f18 : 0x4a3426, roughness: 0.6 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x141618, roughness: 0.8, metalness: 0.2 }),
   trim: upgraded
-    ? new THREE.MeshStandardMaterial({ color: 0x1b6f78, emissive: 0x38e0e8, emissiveIntensity: 1.6 })
+    ? new THREE.MeshStandardMaterial({ color: new THREE.Color(TIER_GLOW[upgraded]).multiplyScalar(0.3), emissive: TIER_GLOW[upgraded], emissiveIntensity: 1.6 })
     : new THREE.MeshStandardMaterial({ color: 0xa07c3c, roughness: 0.35, metalness: 0.8 }),
 });
 
 /** Side profile in (forward, up) metres, extruded to `w` wide with a small bevel. */
-function profile(pts: [number, number][], w: number, bevel = 0.004): THREE.BufferGeometry {
+export function profile(pts: [number, number][], w: number, bevel = 0.004): THREE.BufferGeometry {
   const s = new THREE.Shape(pts.map(([f, u]) => new THREE.Vector2(f, u)));
   const g = new THREE.ExtrudeGeometry(s, { depth: w - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 6 });
   return g.translate(0, 0, -(w - bevel * 2) / 2).rotateY(Math.PI / 2);
 }
-const tube = (r: number, l: number, z: number, y: number, seg = 16) => new THREE.CylinderGeometry(r, r, l, seg).rotateX(Math.PI / 2).translate(0, y, z);
+export const tube = (r: number, l: number, z: number, y: number, seg = 16) => new THREE.CylinderGeometry(r, r, l, seg).rotateX(Math.PI / 2).translate(0, y, z);
 
-export function gunModel(id: WeaponId, upgraded: boolean): GunModel {
+export function gunModel(id: WeaponId, upgraded: Tier): GunModel {
+  if (isArsenal(id)) return arsenalModel(id, upgraded);
   const m = mats(upgraded), group = new THREE.Group(), mag = new THREE.Group(), slide = new THREE.Group();
   group.add(mag, slide);
   const add = (g: THREE.BufferGeometry, mat: THREE.Material, to: THREE.Object3D = group) => { to.add(new THREE.Mesh(g, mat)); };

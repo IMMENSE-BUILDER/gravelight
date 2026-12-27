@@ -52,7 +52,7 @@ export class Fx {
     this.group.add(points, this.flash, this.stains, this.marks);
   }
 
-  private spawn(x: number, y: number, z: number, vx: number, vy: number, vz: number, c: [number, number, number, number], size: number, life: number, gravity: number): void {
+  spawn(x: number, y: number, z: number, vx: number, vy: number, vz: number, c: [number, number, number, number], size: number, life: number, gravity: number): void {
     const i = this.next;
     this.next = (i + 1) % N;
     this.pos.set([x, y, z], i * 3);
@@ -103,9 +103,9 @@ export class Fx {
     this.spawn(x + (Math.random() - 0.5) * 0.6, y + 0.05, z + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 1.2, 1.5 + Math.random() * 1.6, (Math.random() - 0.5) * 1.2, [0.09, 0.1, 0.11, 0.9], 0.08, 0.6, 8);
   }
 
-  muzzle(p: THREE.Vector3, upgraded: boolean): void {
+  muzzle(p: THREE.Vector3, color: number): void {
     this.flash.position.copy(p);
-    this.flash.color.set(upgraded ? 0x6fe6ff : 0xffb268);
+    this.flash.color.set(color);
     this.flash.intensity = 13;
     this.spawn(p.x, p.y, p.z, 0, 0.5, 0, [0.5, 0.5, 0.52, 0.12], 0.3, 0.6, -0.3);
   }

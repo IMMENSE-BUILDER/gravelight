@@ -7,6 +7,8 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { PLAYER, WEAPONS } from "../sim/balance";
 import { groundAt } from "../sim/map";
 import type { Sim, SimEvent } from "../sim/sim";
+import { TIER_GLOW } from "./arsenal";
+import { CombatView } from "./combat";
 import { Crew } from "./crew";
 import { DROP_COLOR, Fx } from "./fx";
 import { Hands } from "./hands";
@@ -58,6 +60,7 @@ export class View {
   readonly crew: Crew;
   readonly fx = new Fx();
   readonly hands = new Hands();
+  readonly combat: CombatView;
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
   private readonly grade: ShaderPass;
@@ -91,7 +94,8 @@ export class View {
     const surfaces = makeSurfaces();
     this.level = new Level(sim.map, surfaces);
     this.crew = new Crew(surfaces.cloth, this.level.baker);
-    this.scene.add(this.level.group, this.crew.group, this.fx.group, this.fill, this.sky);
+    this.combat = new CombatView(surfaces.cloth, this.level.baker, this.fx);
+    this.scene.add(this.combat.group, this.level.group, this.crew.group, this.fx.group, this.fill, this.sky);
     this.scene.fog = new THREE.FogExp2(0x0b1118, 0.011);
     this.composer = new EffectComposer(this.gl, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2 }));
     const world = new RenderPass(this.scene, this.camera);
@@ -138,11 +142,13 @@ export class View {
     this.px = sim.player.x;
     this.pz = sim.player.z;
     this.crew.mark(sim.zombies);
+    this.combat.foes.mark(sim.zombies);
   }
 
   reset(sim: Sim): void {
     this.level.reset();
     this.crew.clear();
+    this.combat.clear();
     this.fx.clear();
     this.px = sim.player.x;
     this.pz = sim.player.z;
@@ -151,12 +157,13 @@ export class View {
 
   handle(e: SimEvent, sim: Sim): void {
     const p = sim.player;
+    this.combat.handle(e, sim, () => this.hands.muzzle(this.camera));
     switch (e.type) {
       case "shot": {
         const r = WEAPONS[e.weapon].recoil;
-        this.hands.fire(r, e.upgraded);
+        this.hands.fire(r, e.tier);
         this.shake = Math.min(1, this.shake + r * 0.06);
-        this.fx.muzzle(this.hands.muzzle(this.camera), e.upgraded);
+        this.fx.muzzle(this.hands.muzzle(this.camera), TIER_GLOW[e.tier]);
         break;
       }
       case "blood": this.fx.blood(e.x, e.y, e.z, e.head); break;
@@ -174,7 +181,7 @@ export class View {
         break;
       case "revive": this.white = 0.7; this.fx.burst(p.x, p.y + 0.8, p.z, PERK_COLOR.wind, 90); break;
       case "perk": this.fx.burst(p.x - Math.sin(p.yaw), 1.3, p.z - Math.cos(p.yaw), PERK_COLOR[e.perk]); break;
-      case "upgrade": this.fx.burst(p.x - Math.sin(p.yaw), 1.1, p.z - Math.cos(p.yaw), 0x55f0ff, 70); break;
+      case "upgrade": this.fx.burst(p.x - Math.sin(p.yaw), 1.1, p.z - Math.cos(p.yaw), TIER_GLOW[e.tier], 70); break;
     }
   }
 
@@ -210,8 +217,11 @@ export class View {
     this.fill.position.copy(cam.position);
     this.level.update(dt, time, sim);
     this.sky.intensity = 0.05 + this.level.flash * 0.9;
+    this.combat.update(dt, time, sim, alpha, cam);
+    this.shake = Math.min(1, this.shake + this.combat.shake);
+    this.combat.shake = 0;
     this.crew.update(dt, sim.zombies, alpha, sim.furyT > 0);
-    for (const z of sim.zombies) if (z.state === "rise" && Math.random() < dt * 14) this.fx.dirt(z.x, z.z, z.y);
+    for (const z of sim.zombies) if (z.state === "rise" && z.kind !== "boss" && Math.random() < dt * 14) this.fx.dirt(z.x, z.z, z.y);
     this.fx.syncDrops(sim.drops, time, (x, z) => groundAt(sim.map, x, z));
     this.fx.update(dt, this.gl.domElement.height * 0.75);
     this.hands.scene.visible = playing && !p.dead && !sim.escaped;

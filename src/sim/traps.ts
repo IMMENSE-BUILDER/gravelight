@@ -53,6 +53,6 @@ export class Traps {
   }
 
   private caught(d: TrapDef, z: { x: number; z: number; state: string }): boolean {
-    return (z.state === "chase" || z.state === "attack") && within(d.zone, z.x, z.z);
+    return (z.state === "chase" || z.state === "attack" || z.state === "act") && within(d.zone, z.x, z.z);
   }
 }

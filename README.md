@@ -15,6 +15,7 @@ npm install
 npm run dev      # development server
 npm test         # simulation and balance tests
 npm run build    # type check, then write a static site to dist/
+npm run balance  # scripted player over many seeds: -- [seeds] [weapons] [last tide]
 ```
 
 ## Controls
@@ -27,6 +28,7 @@ npm run build    # type check, then write a static site to dist/
 | Reload | R | X |
 | Swap gun | Q, wheel, 1, 2 | Y |
 | Strike | V | RB |
+| Throw a fire flask | G | LB |
 | Sprint | Shift | Press left stick |
 | Pause | Esc | Start |
 
