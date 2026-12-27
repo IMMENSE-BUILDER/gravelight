@@ -26,6 +26,8 @@ export class Session {
   setup: RunSetup | null = null;
   seed = 0;
   private tracker = new Tracker();
+  /** The stored run as this session last left it. Anything else there belongs to another tab. */
+  private mine = "null";
   private earnedNow: Achievement[] = [];
   onEarn: (a: Achievement) => void = () => {};
 
@@ -57,10 +59,13 @@ export class Session {
     this.seed = seed;
     this.tracker = new Tracker();
     this.earnedNow = [];
+    this.mine = this.stored(setup.kind);
     return new Sim(seed, rulesFor(setup));
   }
 
   // Saved runs
+
+  private stored(kind: Kind): string { return JSON.stringify(this.store.get(slot(kind)) ?? null); }
 
   private load(kind: Kind): { sim: Sim; save: RunSave } | null {
     const raw = this.store.get(slot(kind));
@@ -84,13 +89,15 @@ export class Session {
     this.seed = r.save.seed;
     this.tracker = new Tracker(readRunStats(r.save.run));
     this.earnedNow = [];
+    this.mine = this.stored(kind);
     return r.sim;
   }
 
   /** Saves in the calm between tides. During a tide the last calm stays saved. */
   save(sim: Sim): void {
-    if (!this.setup || !canSave(sim)) return;
+    if (!this.setup || !canSave(sim) || this.stored(this.setup.kind) !== this.mine) return;
     this.blocked = !this.store.set(slot(this.setup.kind), writeRun(sim, this.seed, this.setup, this.tracker.run, this.now()));
+    this.mine = this.stored(this.setup.kind);
   }
 
   /** A saved run that is replaced still counts in the history and totals. */
@@ -99,6 +106,7 @@ export class Session {
     if (!old) return;
     this.setup = readSetup(old.save.setup);
     this.tracker = new Tracker(readRunStats(old.save.run));
+    this.mine = this.stored(kind);
     this.finish(old.sim, "left");
   }
 
@@ -157,7 +165,7 @@ export class Session {
     this.setup = null;
     this.check(null);
     this.persist();
-    this.store.remove(slot(setup.kind));
+    if (this.stored(setup.kind) === this.mine) this.store.remove(slot(setup.kind));
     return { outcome, setup, ...base, time: sim.time, heads: p.heads, shots: p.shots, hits: p.hits, boards: this.tracker.run.boards, score, record, previous, earned: this.earnedNow };
   }
 }

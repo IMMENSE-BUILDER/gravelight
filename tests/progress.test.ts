@@ -62,6 +62,23 @@ describe("session", () => {
     a.startDaily("2026-12-27");
     expect(a.profile.daily["2026-12-27"].score).toBe(earned + 500);
   });
+  it("leaves a run alone once another tab has taken it further or ended it", () => {
+    const { store } = memory(), first = new Session(store), old = first.start("standard", "keeper", 7);
+    playToCalm(old, first, 1);
+    const other = new Session(store), s = other.resume("standard")!;
+    playToCalm(s, other, 2);
+    first.save(old);
+    expect(new Session(store).saved("standard")?.tide).toBe(2);
+    first.finish(old, "left");
+    expect(new Session(store).saved("standard")?.tide).toBe(2);
+    other.finish(s, "died");
+    const late = new Session(store);
+    playToCalm(late.start("standard", "keeper", 8), late, 1);
+    const stale = new Session(store), t = stale.resume("standard")!;
+    late.finish(late.resume("standard")!, "left");
+    stale.save(t);
+    expect(new Session(store).saved("standard")).toBeNull();
+  });
   it("drops a damaged save and says so once it is asked for", () => {
     const { store, m } = memory({ "gravelight.run.standard": { v: 1, sections: "?" } });
     const a = new Session(store);
