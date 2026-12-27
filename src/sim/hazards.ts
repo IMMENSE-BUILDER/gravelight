@@ -37,9 +37,11 @@ export class Hazards {
     for (let i = this.fires.length - 1; i >= 0; i--) {
       const f = this.fires[i];
       f.t -= dt;
-      for (const z of sim.zombies)
-        if (z.state !== "dead" && z.state !== "rise" && z.y < 0.5 && Math.hypot(z.x - f.x, z.z - f.z) < f.r + FOES[z.kind].r)
+      for (const z of sim.zombies) {
+        const d = Math.hypot(z.x - f.x, z.z - f.z);
+        if (z.state !== "dead" && z.state !== "rise" && z.y < 0.5 && d < f.r + FOES[z.kind].r && clearLine(f.x, 1.1, f.z, z.x, 1.1, z.z, sim.map.solids))
           sim.damage(z, f.dps * dt, false, "burn", 0, 0);
+      }
       if (f.t <= 0) this.fires.splice(i, 1);
     }
   }

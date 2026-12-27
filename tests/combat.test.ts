@@ -133,6 +133,18 @@ describe("supplies", () => {
     run(FLASK.time);
     expect(s.hazards.fires).toHaveLength(0);
   });
+  it("fire does not burn through a wall", () => {
+    const burnt = (wall: boolean) => {
+      const { s, run, foe } = arena(), m = foe("crew", 4), z = m.z - 0.6;
+      m.stun = 9;
+      if (wall) s.map.solids.push({ ...s.map.solids[0], x0: m.x - 2, x1: m.x + 2, z0: z - 0.05, z1: z + 0.05, y0: 0, y1: 3, shot: true, enabled: true });
+      s.hazards.ignite(m.x, m.z - 1.2, FLASK.radius, 100);
+      run(0.5);
+      return m.hp < m.maxHp;
+    };
+    expect(burnt(false)).toBe(true);
+    expect(burnt(true)).toBe(false);
+  });
   it("a vest takes damage before health", () => {
     const { s } = arena();
     s.player.vest = VEST;
