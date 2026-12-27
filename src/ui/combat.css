@@ -20,7 +20,7 @@
 #hit.blocked { --c: #9fb0b8; }
 #touch [data-a=throw] { right: 262px; bottom: 44px; }
 @media (pointer: coarse), (max-height: 480px) {
-  #combat [data-c=kit] { right: 50%; transform: translateX(50%); bottom: 4.6em; justify-items: center; }
+  #combat [data-c=kit] { right: 50%; transform: translateX(50%); bottom: 6.3em; justify-items: center; }
   #combat [data-c=meet] { width: 13em; top: 6.4em; }
 }
 @media (orientation: portrait) and (pointer: coarse) { #combat [data-c=kit] { bottom: 318px; } }

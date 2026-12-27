@@ -184,7 +184,7 @@ export class CombatView {
 
   private tells(sim: Sim): void {
     let n = 0;
-    const next = (x: number, z: number, w: number, l: number, turn: number, fill: number, color: number, lane = 0, alpha = 0.34) => {
+    const next = (x: number, z: number, w: number, l: number, turn: number, fill: number, color: number, lane = 0, alpha = 0.26) => {
       const m = this.marks[n++];
       if (!m) return;
       const u = m.material.uniforms;
@@ -253,7 +253,7 @@ export class CombatView {
             float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
             float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
             void main(){ vec2 q = v - .5; float r = length(q) * 2.; float w = n(q * 9. + vec2(t, -t * .7)) * .6 + n(q * 21. - t * 1.7) * .4;
-              float a = smoothstep(1., .55, r + (w - .5) * .7) * life; gl_FragColor = vec4(mix(vec3(.75,.12,.02), vec3(2.4,1.1,.25), w * w * 1.5) * a * (.35 + w), 1.); }`,
+              float a = smoothstep(1., .55, r + (w - .5) * .7) * life; gl_FragColor = vec4(mix(vec3(.3,.035,.0), vec3(1.5,.5,.06), smoothstep(.4, .85, w)) * a * (.15 + w * .75), 1.); }`,
         }));
         m.scale.setScalar(f.r * 2.1);
         m.position.set(f.x, 0.03, f.z);
@@ -264,12 +264,12 @@ export class CombatView {
       m.material.uniforms.t.value = time * 2.2; m.material.uniforms.life.value = life;
       for (let k = dt * 46 * life; k > Math.random(); k--) {
         const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * f.r * 0.9;
-        this.fx.spawn(f.x + Math.cos(a) * r, 0.08, f.z + Math.sin(a) * r, (Math.random() - 0.5) * 0.4, 1 + Math.random() * 1.3, (Math.random() - 0.5) * 0.4, [2.6, 0.85 + Math.random() * 0.5, 0.16, 0.75], 0.12 + Math.random() * 0.1, 0.35 + Math.random() * 0.35, -0.9);
+        this.fx.spawn(f.x + Math.cos(a) * r, 0.08, f.z + Math.sin(a) * r, (Math.random() - 0.5) * 0.4, 1 + Math.random() * 1.3, (Math.random() - 0.5) * 0.4, [2.6, 0.85 + Math.random() * 0.5, 0.16, 0.6], 0.05 + Math.random() * 0.06, 0.35 + Math.random() * 0.35, -0.9);
       }
       const d = Math.hypot(f.x - p.x, f.z - p.z);
       if (d < near) { near = d; power = life; this.blaze.position.set(f.x, 0.8, f.z); }
     }
-    this.blaze.intensity = power * (9 + Math.sin(time * 23) * 1.6 + Math.sin(time * 37) * 1.2);
+    this.blaze.intensity = power * (3.6 + Math.sin(time * 23) * 0.7 + Math.sin(time * 37) * 0.5);
     for (const [id, m] of this.flames) if (!sim.hazards.fires.some((f) => f.id === id)) { this.group.remove(m); m.geometry.dispose(); m.material.dispose(); this.flames.delete(id); }
   }
 

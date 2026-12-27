@@ -169,7 +169,7 @@ export function tideCount(tide: number): number {
 
 export function zombieHealth(tide: number): number {
   const linear = 100 + 65 * (Math.min(tide, 9) - 1);
-  return Math.round(linear * Math.pow(1.1, Math.max(0, tide - 9)));
+  return Math.round(linear * Math.pow(1.085, Math.max(0, tide - 9)));
 }
 
 export function spawnDelay(tide: number): number {
@@ -215,7 +215,7 @@ export const FOES: Record<FoeKind, FoeDef> = {
   hatchman: { name: "Hatchman", hp: 1.9, speed: [2, 2.5], damage: 55, kill: 160, head: 220, first: 7, share: 0.08, limit: 3, r: 0.34, shape: [1.68, 0.12, 0.19, 1.5, 0.34, 0.24], steady: true },
   angler: { name: "Angler", hp: 1.1, speed: [2.3, 2.8], damage: 35, kill: 140, head: 200, first: 9, share: 0.08, limit: 3, r: 0.3, shape: [1.86, 0.2, 0.19, 1.68, 0.25, 0.2], steady: false },
   bosun: { name: "Bosun", hp: 1.6, speed: [2.5, 3], damage: 50, kill: 200, head: 300, first: 11, share: 0.05, limit: 1, r: 0.3, shape: [1.72, 0.08, 0.19, 1.54, 0.3, 0.22], steady: false },
-  boss: { name: "The Harbourmaster", hp: 10, speed: [2.5, 2.5], damage: 65, kill: 1500, head: 1500, first: 6, share: 0, limit: 1, r: 0.42, shape: [2.12, 0.34, 0.22, 2, 0.52, 0.36], steady: true },
+  boss: { name: "The Harbourmaster", hp: 16, speed: [2.5, 2.5], damage: 65, kill: 1500, head: 1500, first: 6, share: 0, limit: 1, r: 0.42, shape: [2.12, 0.34, 0.22, 2, 0.52, 0.36], steady: true },
 };
 
 export const SCUTTLE = { near: 1.6, far: 4.6, coil: 0.55, leap: 0.42, speed: 10, rest: 0.75 } as const;
@@ -224,7 +224,9 @@ export const HATCH = { shield: 2.2, arc: 0.45, turn: 2.1, near: 2, wind: 0.8, re
 export const ANGLE = { near: 5, far: 13, wind: 1, speed: 10.5, rest: 3, casts: 4, slow: 1.4 } as const;
 export const PIPE = { near: 4, far: 15, wind: 1.9, rest: 8, calls: 3, radius: 16, haste: 7, boost: 1.55, top: 5.1 } as const;
 export const BOSS = {
-  every: 6, rise: 3, growth: 0.55,
+  every: 6, rise: 3, growth: 0.45,
+  /** The brass helmet: head shots on him multiply damage by at most this. */
+  helmet: 1.6,
   slam: { near: 3.1, wind: 1.05, ahead: 1.5, radius: 2.7, end: 1.9 },
   rush: { near: 4, far: 13, wind: 0.95, speed: 10.5, time: 1.15, damage: 55, daze: 2.6 },
   hurl: { from: 12, wind: 0.95, count: 5, fan: 0.26 },

@@ -1,14 +1,37 @@
 /* Plays whole runs with the scripted player and prints what happened. Usage: npm run balance -- [seeds] [weapon,weapon] [last tide]
-   With a last tide, the player cannot die and each tide's length, hits taken and income are printed instead. */
-import { WEAPONS, type WeaponId } from "../src/sim/balance";
+   With a last tide, the player cannot die and each tide's length, hits taken and income are printed instead.
+   "npm run balance -- arena [seeds]" gives an undying player one weapon at the tier expected by then and times each tide. */
+import { WEAPONS, type Tier, type WeaponId } from "../src/sim/balance";
 import { Sim } from "../src/sim/sim";
-import { endure, planFor, playRun, type TideStats } from "../src/sim/veteran";
+import { Veteran, endure, planFor, playRun, type TideStats } from "../src/sim/veteran";
 
 declare const process: { argv: string[] };
-const seeds = Number(process.argv[2] ?? 20), only = process.argv[3]?.split(",") as WeaponId[] | undefined;
-const last = Number(process.argv[4] ?? 0);
+const arena = process.argv[2] === "arena", seeds = Number(process.argv[arena ? 3 : 2] ?? (arena ? 7 : 20)), only = arena ? undefined : (process.argv[3]?.split(",") as WeaponId[] | undefined);
+const last = arena ? 0 : Number(process.argv[4] ?? 0);
 const mid = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1];
-for (const w of only ?? (Object.keys(WEAPONS) as WeaponId[])) {
+
+/** Seconds to clear one tide, with reserve ammo topped up whenever it runs out. */
+function clear(seed: number, w: WeaponId, tide: number, tier: Tier): number {
+  const s = new Sim(seed), bot = new Veteran(s, []);
+  for (const d of s.map.doors) s.openDoor(d.id);
+  s.guns.length = 0;
+  s.give(w);
+  s.held.tier = tier;
+  s.held.mag = s.magSize(s.held);
+  s.startTide(tide);
+  while (s.time < 600 && s.tide === tide && s.rest <= 0) {
+    s.player.hp = 200;
+    if (s.held.reserve < 5) s.held.reserve = s.reserveSize(s.held);
+    s.step(bot.next());
+    s.events.length = 0;
+  }
+  return s.time;
+}
+const STAGES: readonly (readonly [number, Tier])[] = [[5, 0], [11, 1], [17, 2], [29, 3]];
+if (arena) for (const w of Object.keys(WEAPONS) as WeaponId[])
+  console.log(w.padEnd(11), STAGES.map(([t, tier]) => `tide ${t} tier ${tier}: ${mid(Array.from({ length: seeds }, (_, i) => clear(i + 1, w, t, tier))).toFixed(0)} s`).join("  "));
+
+else for (const w of only ?? (Object.keys(WEAPONS) as WeaponId[])) {
   if (last) {
     const all = Array.from({ length: seeds }, (_, i) => endure(new Sim(i + 1), planFor(w), last));
     console.log(w);

@@ -75,15 +75,16 @@ export class Hazards {
       sim.emit({ type: "shatter", x: s.x, z: s.z });
       return true;
     }
-    this.blast(sim, s.x, s.y, s.z, s.radius, s.damage, "flare");
+    if (this.blast(sim, s.x, s.y, s.z, s.radius, s.damage, "flare") > 0) p.hits++;
     if (s.burns) this.ignite(s.x, s.z, 2.1, s.damage * 0.22, 4);
     const d2 = Math.hypot(s.x - p.x, s.z - p.z);
     if (d2 < s.radius * 0.8) sim.hurt(SHELL.selfDamage * (1 - d2 / s.radius), s.x, s.z);
     return true;
   }
 
-  /** Hurts every foe in range with a clear line, losing 60% at the edge. */
-  blast(sim: Sim, x: number, y: number, z: number, r: number, damage: number, kind: BlastKind, skip?: Zombie): void {
+  /** Hurts every foe in range with a clear line, losing 60% at the edge. Returns how many it hit. */
+  blast(sim: Sim, x: number, y: number, z: number, r: number, damage: number, kind: BlastKind, skip?: Zombie): number {
+    let hit = 0;
     sim.emit({ type: "blast", kind, x, y, z, r });
     const h = Math.max(0.5, Math.min(1.8, y));
     for (const m of [...sim.zombies]) {
@@ -93,7 +94,9 @@ export class Hazards {
       const l = Math.max(0.1, Math.hypot(dx, dz)), push = 5 * (1 - d / r);
       if (!FOES[m.kind].steady) { m.kx += (dx / l) * push; m.kz += (dz / l) * push; }
       sim.damage(m, damage * (1 - (0.6 * d) / r), false, "blast", dx / l, dz / l);
+      hit++;
     }
+    return hit;
   }
 
   burst(sim: Sim, x: number, z: number): void {

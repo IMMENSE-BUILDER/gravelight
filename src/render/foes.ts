@@ -408,7 +408,7 @@ export class Foes {
       case "whistle": { const k = ease(z.t / 0.35); p.extra = z.t / PIPE.wind; p.sr = 0.2 + k * 1.45; p.er = 1.2 + k * 0.95; p.or = -0.28 * k; p.lean = -0.1 * k; p.neck = -0.25 * k; p.sl = 0.2 + k * 0.5; p.ol = 0.14 + k * 0.7; p.y = Math.sin(z.t * 24) * 0.006; break; }
       case "slam": {
         const w = BOSS.slam.wind, up = ease(z.t / (w * 0.7)), down = ease((z.t - w * 0.86) / (w * 0.14)), back = ease((z.t - w - 0.35) / 0.5);
-        p.sr = (0.1 + up * 2.35 - down * 1.7) * (1 - back) + 0.1 * back; p.er = 0.1 + up * 0.35 * (1 - down); p.or = 0.2; p.sl = (0.5 + up * 1.9 - down * 1.5) * (1 - back) + 0.35 * back;
+        p.sr = (0.1 + up * 1.85 - down * 1.15) * (1 - back) + 0.1 * back; p.er = 0.1 + up * 1.85 * (1 - down); p.or = 0.3; p.sl = (0.5 + up * 0.9 - down * 0.5) * (1 - back) + 0.35 * back;
         p.lean = 0.3 - up * 0.5 + down * (1 - back) * 0.9; p.neck = -0.1 - down * 0.2; p.hr = -0.3 * up; p.kl = 0.2 + down * 0.6 * (1 - back); break;
       }
       case "wind": { const k = ease(z.t / (BOSS.rush.wind * 0.6)); p.lean = 0.3 + k * 0.4; p.y = -0.12 * k; p.sr = -0.9 * k; p.er = 0.3; p.or = 0.5; p.sl = 0.9 * k; p.el = 1.4; p.neck = -0.45 * k; p.hl = 0.7 * k; p.kl = 0.9 * k; p.hr = -0.4 * k; p.roll = Math.sin(z.t * 34) * 0.03; p.extra = k * 0.6; break; }

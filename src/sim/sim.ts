@@ -430,7 +430,7 @@ export class Sim {
       for (const [n, f] of found.entries()) {
         hit = true;
         const fall = Math.min(1, Math.max(0, (f.t - d.near) / (d.far - d.near)));
-        const dmg = power * (1 + (d.farShare - 1) * fall) * (f.head ? d.head : 1) * (n ? 0.6 : 1);
+        const dmg = power * (1 + (d.farShare - 1) * fall) * (f.head ? Math.min(d.head, f.z.kind === "boss" ? BOSS.helmet : Infinity) : 1) * (n ? 0.6 : 1);
         const acc = best.get(f.z) ?? { damage: 0, head: false, blocked: false, dx, dz };
         best.set(f.z, acc);
         // Shots below the plate still find the shins.
