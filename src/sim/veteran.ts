@@ -154,7 +154,7 @@ export class Veteran {
       if (vest && sim.player.points >= vest.cost * 1.5) return this.reach(vest);
     }
     const e = this.plan.find((x) => !this.done(x));
-    if (!e) return null;
+    if (!e) { const bench = at((x) => x.type === "bench", sim.tierCost(held)); return bench && this.reach(bench); }
     const costs = { iron: 2500, hands: 3000, legs: 2000, wind: 1500 } as Record<string, number>;
     let s: Stop | null = null;
     if (e.buy === "gun") { const d = sim.map.stations.find((x) => x.type === "gun" && x.weapon === e.weapon); s = at((x) => x === d, d?.type === "gun" ? d.cost : 0); }
@@ -191,7 +191,7 @@ export class Veteran {
     let target: Zombie | null = null, bd = 22;
     for (const z of awake) {
       const d = Math.hypot(z.x - p.x, z.z - p.z);
-      if (d < bd && clearLine(p.x, 1.62, p.z, z.x, 1.1 + z.y, z.z, solids)) { bd = d; target = z; }
+      if (d < bd && clearLine(p.x, p.y + 1.62, p.z, z.x, 1.1 + z.y, z.z, solids)) { bd = d; target = z; }
     }
     const loose = awake.filter((z) => z.state !== "window" && z.state !== "vault");
     const dry = sim.guns.every((g) => g.mag + g.reserve === 0), shop = loose.length < 4 || dry;
@@ -225,7 +225,7 @@ export class Veteran {
     if (target && face === null) {
       out.yaw += Math.sin(this.tick * 0.21) * this.skill.aimError;
       const high = this.skill.headBias > (target.id % 10) / 10, h = sim.aimHeight(target, high);
-      out.pitch = Math.atan2(h + target.y - 1.62, bd);
+      out.pitch = Math.atan2(h + target.y - p.y - 1.62, bd);
       const held = sim.held.def;
       out.ads = bd > 6;
       out.fire = Math.abs(turn) < 0.14 && (held.auto || this.tick % 11 < 4);

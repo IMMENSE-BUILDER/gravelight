@@ -91,10 +91,11 @@ export const SECTIONS: Record<string, Section> = {
   },
   guns: {
     required: true,
-    write: (s) => ({ held: s.gun, list: s.guns.map((g) => ({ id: g.def.id, tier: g.tier, mag: g.mag, reserve: g.reserve })) }),
+    write: (s) => ({ held: s.gun, list: s.guns.map((g) => ({ id: g.def.id, tier: g.tier, hone: g.hone, mag: g.mag, reserve: g.reserve })) }),
     read(s, v) {
       const guns = list(v.list).filter((g): g is Raw & { id: WeaponId } => isObj(g) && known(g.id, WEAPONS)).slice(0, 2).map((g) => {
-        const gun: Gun = { def: WEAPONS[g.id], tier: int(g.tier, 0, 3, 0) as Gun["tier"], mag: 0, reserve: 0 };
+        const gun: Gun = { def: WEAPONS[g.id], tier: int(g.tier, 0, 3, 0) as Gun["tier"], hone: 0, mag: 0, reserve: 0 };
+        if (gun.tier === 3) gun.hone = int(g.hone, 0, 999, 0);
         gun.mag = int(g.mag, 0, s.magSize(gun), s.magSize(gun));
         gun.reserve = int(g.reserve, 0, s.reserveSize(gun), 0);
         return gun;

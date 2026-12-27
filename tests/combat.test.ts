@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ANGLE, BOSS, FLASK, FOES, PIPE, SCUTTLE, STEP, SWELL, TIERS, VEST, WEAPONS, bossHealth, moodOf, supplyPrice,
+  ANGLE, BOSS, FLASK, FOES, HONE, PIPE, SCUTTLE, STEP, SWELL, TIERS, VEST, WEAPONS, bossHealth, moodOf, supplyPrice,
   type FoeKind, type Tier, type WeaponId,
 } from "../src/sim/balance";
 import { begin } from "../src/sim/foes";
@@ -43,7 +43,7 @@ const arena = (tide = 12, seed = 1) => {
 };
 
 describe("workbench tiers", () => {
-  it("sells three upgrades, each dearer and stronger, then stops", () => {
+  it("sells three upgrades, each dearer and stronger, then hones at a rising price", () => {
     const { s, run } = arena(), bench = s.map.stations.find((x) => x.type === "bench")!;
     Object.assign(s.player, { x: bench.x + bench.nx, z: bench.z + bench.nz, points: 50000 });
     const yaw = Math.atan2(bench.nx, bench.nz);
@@ -58,9 +58,14 @@ describe("workbench tiers", () => {
       power = TIERS[tier].damage;
       run(0.7, { yaw });
     }
-    run(STEP, { yaw, use: true });
-    expect(s.held.tier).toBe(3);
-    expect(s.player.points).toBe(bank);
+    for (const hone of [1, 2]) {
+      run(STEP, { yaw, use: true });
+      expect(s.held.tier).toBe(3);
+      expect(s.held.hone).toBe(hone);
+      expect(bank - s.player.points).toBe(HONE.cost + HONE.rise * (hone - 1));
+      bank = s.player.points;
+      run(0.7, { yaw });
+    }
   });
   it("raises the ammo price with the tier", () => {
     const { s } = arena(), prices = ([0, 1, 2, 3] as const).map((tier) => s.ammoCost({ ...s.held, tier }));

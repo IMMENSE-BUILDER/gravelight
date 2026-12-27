@@ -57,8 +57,8 @@ export interface WeaponDef {
 
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
   warden: {
-    id: "warden", name: "Warden", damage: 34, farShare: 0.6, near: 14, far: 35, head: 3, pellets: 1, pierce: 0,
-    mag: 10, reserve: 70, interval: 0.14, auto: false, reload: 1.45, perShell: false,
+    id: "warden", name: "Warden", damage: 40, farShare: 0.6, near: 14, far: 35, head: 3, pellets: 1, pierce: 0,
+    mag: 10, reserve: 100, interval: 0.14, auto: false, reload: 1.45, perShell: false,
     spreadHip: 1.5, spreadAds: 0.3, recoil: 1.3, zoom: 1.25, trait: "bursting rounds",
   },
   harrier: {
@@ -108,6 +108,8 @@ export const TIERS = [
   { cost: 5000, damage: 3.8, ammo: 1.5, reload: 0.85, refill: 5 },
   { cost: 9000, damage: 6.5, ammo: 1.75, reload: 0.75, refill: 8 },
 ] as const;
+/** After the last tier the workbench keeps honing a gun: a little more damage each time, at a rising price. */
+export const HONE = { cost: 6000, rise: 2000, damage: 0.12 } as const;
 export const REFILL_CAP = 5000;
 
 export type SupplyId = "flask" | "vest";
@@ -280,6 +282,6 @@ export const MOODS: Record<Mood, { count: number; pace: number; batch: number; l
 export function moodOf(tide: number): Mood {
   if (tide >= BOSS.every && tide % BOSS.every === 0) return "boss";
   if (tide >= 8 && tide % 6 === 2) return "swarm";
-  if (tide >= 4 && tide % 6 === 4) return "surge";
+  if (tide >= 10 && tide % 6 === 4) return "surge";
   return "steady";
 }

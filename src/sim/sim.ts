@@ -1,5 +1,5 @@
 import {
-  ANGLE, ARC, BOSS, DROP, DROPS, FLASK, FOES, GAIT_SPEED, HATCH, MELEE, MOODS, OBJECTIVE, PERKS, PERK_LIMIT, PIPE, PLAYER, POINTS, REFILL_CAP,
+  ANGLE, ARC, BOSS, DROP, DROPS, FLASK, FOES, GAIT_SPEED, HATCH, HONE, MELEE, MOODS, OBJECTIVE, PERKS, PERK_LIMIT, PIPE, PLAYER, POINTS, REFILL_CAP,
   SECOND_WIND_LIMIT, SHELL, STEP, STRAGGLER, SUPPLIES, TIERS, TRAP, VEST, WEAPONS, ZOMBIE,
   bossHealth, moodOf, runnerShare, spawnDelay, sprinterShare, supplyPrice, tideCount, zombieHealth,
   type DropId, type FoeKind, type Gait, type PerkId, type SupplyId, type Tier, type WeaponDef, type WeaponId,
@@ -34,7 +34,7 @@ export const idleInput = (): SimInput => ({
   reload: false, use: false, melee: false, throw: false, swap: false, slot: -1,
 });
 
-export interface Gun { def: WeaponDef; tier: Tier; mag: number; reserve: number }
+export interface Gun { def: WeaponDef; tier: Tier; /** Times honed after the last tier. */ hone: number; mag: number; reserve: number }
 export type GunAction = "ready" | "reload" | "melee" | "swap";
 export type ZombieState = "rise" | "approach" | "window" | "vault" | "chase" | "attack" | "act" | "dead";
 
@@ -104,7 +104,7 @@ export type SimEvent =
   | { type: "ebb"; tide: number }
   | { type: "drop"; drop: DropId }
   | { type: "perk"; perk: PerkId }
-  | { type: "upgrade"; weapon: WeaponId; tier: Tier }
+  | { type: "upgrade"; weapon: WeaponId; tier: Tier; hone: number }
   | { type: "objective"; beat: Beat }
   | { type: "trap"; id: string; on: boolean }
   | { type: "escaped" };
@@ -228,7 +228,7 @@ export class Sim {
   has(p: PerkId): boolean { return this.player.perks.includes(p); }
   magSize(g: Gun): number { return Math.round(g.def.mag * TIERS[g.tier].ammo); }
   reserveSize(g: Gun): number { return Math.round(g.def.reserve * TIERS[g.tier].ammo); }
-  tierCost(g: Gun): number { return TIERS[Math.min(3, g.tier + 1)].cost; }
+  tierCost(g: Gun): number { return g.tier === 3 ? HONE.cost + HONE.rise * g.hone : TIERS[g.tier + 1].cost; }
   ammoCost(g: Gun): number {
     const s = this.map.stations.find((x) => x.type === "gun" && x.weapon === g.def.id);
     return Math.min(REFILL_CAP, Math.round((s?.type === "gun" ? s.cost : 1000) / 20) * 10 * TIERS[g.tier].refill);
@@ -244,7 +244,7 @@ export class Sim {
 
   private makeGun(id: WeaponId): Gun {
     const def = WEAPONS[id];
-    return { def, tier: 0, mag: def.mag, reserve: def.reserve };
+    return { def, tier: 0, hone: 0, mag: def.mag, reserve: def.reserve };
   }
   emit(e: SimEvent): void { this.events.push(e); }
 
@@ -457,7 +457,7 @@ export class Sim {
     this.burstLeft = Math.max(0, this.burstLeft - 1);
     this.cooldown = this.burstLeft > 0 ? 0.055 : d.interval;
     this.emit({ type: "shot", weapon: d.id, tier: g.tier });
-    const power = d.damage * TIERS[g.tier].damage, trait = g.tier === 3;
+    const power = d.damage * TIERS[g.tier].damage * (1 + HONE.damage * g.hone), trait = g.tier === 3;
     if (d.fires) {
       if (d.fires === "shell") this.fireShell(power * this.rules.body, trait);
       else this.fireArc(power * this.rules.body, trait ? 7 : d.pierce);
@@ -754,7 +754,7 @@ export class Sim {
     const no = (text: string) => ({ text, cost: 0, buy: () => this.emit({ type: "denied" }) });
     if (s.type === "bench") {
       const g = this.held;
-      if (g.tier === 3) return no(`The ${g.def.name} is fully upgraded`);
+      if (g.tier === 3) return { text: `Hone the ${g.def.name}: +${Math.round(HONE.damage * 100)}% damage`, cost: this.tierCost(g), buy: () => this.upgrade(g) };
       const to = TIERS[g.tier + 1], times = (to.damage / TIERS[g.tier].damage).toFixed(1).replace(".0", "");
       return { text: `${g.def.name} to mark ${g.tier + 2}: damage x${times}${g.tier === 2 ? `, ${g.def.trait}` : ""}`, cost: to.cost, buy: () => this.upgrade(g) };
     }
@@ -833,12 +833,13 @@ export class Sim {
   }
 
   private upgrade(g: Gun): void {
-    g.tier = Math.min(3, g.tier + 1) as Tier;
+    if (g.tier === 3) g.hone++;
+    else g.tier = (g.tier + 1) as Tier;
     g.mag = this.magSize(g);
     g.reserve = this.reserveSize(g);
     this.nextGun = this.gun;
     this.begin("swap", 0.6);
-    this.emit({ type: "upgrade", weapon: g.def.id, tier: g.tier });
+    this.emit({ type: "upgrade", weapon: g.def.id, tier: g.tier, hone: g.hone });
   }
 
   zones(): Set<ZoneId> {

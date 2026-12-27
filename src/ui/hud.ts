@@ -109,7 +109,7 @@ export class Hud {
       case "ebb": this.note("The tide goes out", "Repair, reload and spend.", 3.2); break;
       case "drop": this.note(DROPS[e.drop]); break;
       case "perk": this.note(PERKS[e.perk].name, PERKS[e.perk].blurb); break;
-      case "upgrade": this.note(`${WEAPONS[e.weapon].name} ${["", "II", "III", "IV"][e.tier]}`, e.tier === 3 ? `Now with ${WEAPONS[e.weapon].trait}.` : "More damage and more ammo."); break;
+      case "upgrade": if (e.hone) { this.note(`${WEAPONS[e.weapon].name} honed`, "More damage."); break; } this.note(`${WEAPONS[e.weapon].name} ${["", "II", "III", "IV"][e.tier]}`, e.tier === 3 ? `Now with ${WEAPONS[e.weapon].trait}.` : "More damage and more ammo."); break;
       case "objective": this.note(...BEATS[e.beat], e.beat === "docked" ? 5 : 3.4); break;
       case "trap": this.caption(e.on ? "[Trap running]" : "[Trap powers down]"); break;
       case "escaped": this.note("You are clear of Gravelight", "", 5); break;
@@ -133,7 +133,7 @@ export class Hud {
     this.set("gain", this.gainT > 0 ? `${this.gain > 0 ? "+" : ""}${this.gain}` : "");
     this.el.gain.classList.toggle("spent", this.gain < 0);
     this.set("perks", p.perks.map((k) => `<i class="${k}">${PERKS[k].name}</i>`).join(""), true);
-    this.set("name", g.def.name + (["", " II", " III", " IV"][g.tier]));
+    this.set("name", g.def.name + (["", " II", " III", " IV"][g.tier]) + (g.hone ? ` +${g.hone}` : ""));
     this.set("mag", String(g.mag));
     this.set("reserve", String(g.reserve));
     const low = g.mag <= sim.magSize(g) * 0.25;

@@ -135,6 +135,7 @@ describe("saves of the combined game", () => {
   it("keep gun tiers, supplies, objectives, traps and foes already met", () => {
     const s = calmAfter(1), p = s.player, o = s.objectives.state;
     s.held.tier = 3;
+    s.held.hone = 2;
     p.flasks = 1;
     p.vest = 40;
     s.met.add("swell");

@@ -55,7 +55,7 @@ export class Tracker {
       case "board": if (e.up) r.boards++; break;
       case "door": if (!sim.map.doors.find((d) => d.id === e.id)?.powered) r.doors++; break;
       case "perk": r.perks++; break;
-      case "upgrade": r.upgrades++; break;
+      case "upgrade": if (!e.hone) r.upgrades++; break;
       case "hurt": r.hurts++; this.hurtThisTide = true; break;
       case "tide": this.hurtThisTide = false; break;
       case "ebb": if (!this.hurtThisTide) r.clean = Math.max(r.clean, sim.tide); break;

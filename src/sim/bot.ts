@@ -22,7 +22,7 @@ export class Bot {
       for (const z of sim.zombies) {
         if (z.state === "dead" || z.state === "rise" || z.state === "approach") continue;
         const d = Math.hypot(z.x - p.x, z.z - p.z);
-        if (d < bd && clearLine(p.x, 1.62, p.z, z.x, 1.3, z.z, sim.map.solids)) { bd = d; target = z; }
+        if (d < bd && clearLine(p.x, p.y + 1.62, p.z, z.x, z.y + 1.3, z.z, sim.map.solids)) { bd = d; target = z; }
       }
     const want = target ? Math.atan2(-(target.x - p.x), -(target.z - p.z)) : Math.atan2(-(tx - p.x), -(tz - p.z));
     let turn = want - this.yaw;
@@ -32,7 +32,7 @@ export class Bot {
     if (target) {
       const wobble = Math.sin(this.tick * 0.21) * this.skill.aimError;
       out.yaw += wobble;
-      out.pitch = Math.atan2((this.skill.headBias > (target.id % 10) / 10 ? 1.62 : 1.2) + target.y - 1.62, bd);
+      out.pitch = Math.atan2((this.skill.headBias > (target.id % 10) / 10 ? 1.62 : 1.2) + target.y - p.y - 1.62, bd);
       out.fire = Math.abs(turn) < 0.12 && (sim.held.def.auto || this.tick % 11 < 4);
       out.melee = bd < 1.4 && this.tick % 40 < 2;
     }
