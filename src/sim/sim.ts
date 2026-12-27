@@ -304,7 +304,7 @@ export class Sim {
       return;
     }
     if (input.reload && !this.prev.reload) this.startReload();
-    if (this.action === "reload" && g.def.perShell && pressed && g.mag > 0) this.action = "ready";
+    if (this.action === "reload" && g.def.perShell && pressed && g.mag > 0 && this.cooldown === 0) this.action = "ready";
     if (this.action !== "ready" || this.cooldown > 0 || p.sprinting) return;
     if (!(g.def.auto ? input.fire : pressed)) return;
     if (g.mag <= 0) {

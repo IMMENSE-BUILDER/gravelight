@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GAIT_SPEED, PLAYER, POINTS, WEAPONS, sprinterShare, tideCount, zombieHealth } from "../src/sim/balance";
+import { GAIT_SPEED, PLAYER, POINTS, STEP, WEAPONS, sprinterShare, tideCount, zombieHealth } from "../src/sim/balance";
 import { Bot } from "../src/sim/bot";
 import { idleInput, Sim, type SimInput } from "../src/sim/sim";
 
@@ -213,6 +213,22 @@ describe("sprinting", () => {
     expect(s.player.sprinting).toBe(true);
     const mag = s.held.mag;
     s.step({ ...run, fire: true });
+    expect(s.held.mag).toBe(mag - 1);
+  });
+});
+
+describe("shell reload", () => {
+  it("ignores the trigger until the gun can fire again", () => {
+    const s = quiet();
+    s.give("breaker");
+    run(s, 1);
+    run(s, STEP, { fire: true });
+    run(s, STEP, { reload: true });
+    run(s, STEP, { fire: true });
+    expect(s.action).toBe("reload");
+    run(s, WEAPONS.breaker.interval);
+    const mag = s.held.mag;
+    run(s, STEP, { fire: true });
     expect(s.held.mag).toBe(mag - 1);
   });
 });
