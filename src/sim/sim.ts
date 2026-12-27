@@ -474,7 +474,8 @@ export class Sim {
   // Power-ups
 
   private maybeDrop(z: Zombie): void {
-    if (this.dropsThisTide >= DROP.perTide || !areaAt(this.map, z.x, z.z)) return;
+    const area = areaAt(this.map, z.x, z.z);
+    if (this.dropsThisTide >= DROP.perTide || !area || !this.zones().has(area.zone)) return;
     this.dropChance += 0.003;
     if (this.rng.next() > this.dropChance) return;
     this.dropChance = 0.01;

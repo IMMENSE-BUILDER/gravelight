@@ -341,3 +341,20 @@ describe("wading zombies", () => {
     expect(z.hp).toBeLessThan(z.maxHp);
   });
 });
+
+describe("drops", () => {
+  it("only land where the player can walk", () => {
+    const s = quiet();
+    s.tide = 1;
+    const fell = (x: number, z: number) => {
+      s["dropChance"] = 1;
+      s["dropsThisTide"] = 0;
+      s.drops.length = 0;
+      s["maybeDrop"](Object.assign(s.spawn(), { x, z }));
+      return s.drops.length;
+    };
+    expect(fell(24, -1)).toBe(0);
+    openAll(s);
+    expect(fell(24, -1)).toBe(1);
+  });
+});
