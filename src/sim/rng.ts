@@ -1,6 +1,7 @@
 /** Seeded generator (mulberry32). All gameplay randomness must come from here so runs can be replayed. */
 export class Rng {
-  private s: number;
+  /** Internal state. Saving and restoring it continues the same sequence. */
+  s: number;
   constructor(seed: number) {
     this.s = seed >>> 0;
   }

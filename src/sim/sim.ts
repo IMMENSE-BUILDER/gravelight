@@ -12,6 +12,7 @@ import { Nav } from "./nav";
 import { Objectives, type Beat, type Task } from "./objectives";
 import { Rng } from "./rng";
 import { Traps } from "./traps";
+import { STANDARD, type Rules } from "./rules";
 
 export interface SimInput {
   moveX: number;
@@ -75,6 +76,8 @@ export interface Zombie {
 export interface Barrier { def: WindowDef; boards: number; queue: Zombie[] }
 export interface Drop { id: number; type: DropId; x: number; z: number; life: number }
 
+/** What killed a zombie when it was not the last shot, strike or Flare Burst. */
+export type Cause = "fire" | "trap" | "self";
 export type SimEvent =
   | { type: "shot"; weapon: WeaponId; tier: Tier }
   | { type: "dry" | "reload" | "shell" | "swap" | "denied" | "buy" | "revive" | "death" }
@@ -91,7 +94,7 @@ export type SimEvent =
   | { type: "supply"; supply: SupplyId }
   | { type: "throw" | "interrupt" }
   | { type: "melee"; hit: boolean }
-  | { type: "kill"; zombie: Zombie }
+  | { type: "kill"; zombie: Zombie; by?: Cause }
   | { type: "swing"; x: number; z: number }
   | { type: "hurt"; angle: number }
   | { type: "points"; amount: number }
@@ -167,26 +170,30 @@ export class Sim {
   private meleeDone = false;
   private nextGun = 0;
   private spawnIn = 0;
-  private navIn = 0;
+  navIn = 0;
   private repairT = 0;
   private taskT = 0;
   private taskId = "";
-  private boardPoints = 0;
+  boardPoints = 0;
   private dropsThisTide = 0;
-  private dropChance = 0.02;
-  private nextId = 1;
+  dropChance = 0.02;
+  nextId = 1;
   private prev = idleInput();
   private readonly dir = { x: 0, z: 0 };
 
-  constructor(seed: number) {
+  constructor(seed: number, readonly rules: Rules = STANDARD) {
     this.rng = new Rng(seed);
     this.map = buildMap();
     this.nav = new Nav(this.map);
-    this.barriers = this.map.windows.map((def) => ({ def, boards: ZOMBIE.boards, queue: [] }));
+    this.barriers = this.map.windows.map((def) => ({ def, boards: rules.boards, queue: [] }));
     this.player.x = this.map.spawn.x;
     this.player.z = this.map.spawn.z;
-    this.guns.push(this.makeGun("warden"));
-    this.guns[0].reserve = 40;
+    this.guns.push(this.makeGun(rules.weapon));
+    this.guns[0].reserve = rules.reserve;
+    this.player.points = rules.points;
+    this.player.perks.push(...rules.perks);
+    for (const d of this.map.doors.filter((d) => !d.powered).sort((a, b) => a.cost - b.cost).slice(0, rules.doors)) this.openDoor(d.id);
+    this.events.length = 0;
     this.nav.setTarget(this.player.x, this.player.z);
     const sim = this;
     this.objectives = new Objectives({
@@ -202,11 +209,11 @@ export class Sim {
       map: this.map,
       player: this.player,
       zombies: this.zombies,
-      trapHit: (i, damage) => { 
+      trapHit: (i, damage) => {
         const z = this.zombies[i];
         if (z.kind === "boss") { this.damage(z, Math.min(damage, z.maxHp * TRAP.bossShare), false, "burn", 0, 0); return; }
         z.hp -= damage;
-        if (z.hp <= 0) this.kill(z);
+        if (z.hp <= 0) this.kill(z, false, "trap");
       },
       trapPlayer: (damage, x, z) => this.hurt(damage, x, z),
       trapSwitched: (id, on) => this.emit({ type: "trap", id, on }),
@@ -340,6 +347,7 @@ export class Sim {
   hurt(damage: number, fromX: number, fromZ: number): void {
     const p = this.player;
     if (p.dead) return;
+    damage *= this.rules.damage;
     const soaked = Math.min(p.vest, damage);
     p.vest -= soaked;
     p.hp -= damage - soaked;
@@ -451,8 +459,8 @@ export class Sim {
     this.emit({ type: "shot", weapon: d.id, tier: g.tier });
     const power = d.damage * TIERS[g.tier].damage, trait = g.tier === 3;
     if (d.fires) {
-      if (d.fires === "shell") this.fireShell(power, trait);
-      else this.fireArc(power, trait ? 7 : d.pierce);
+      if (d.fires === "shell") this.fireShell(power * this.rules.body, trait);
+      else this.fireArc(power * this.rules.body, trait ? 7 : d.pierce);
       this.kickBack(d.recoil);
       return;
     }
@@ -475,7 +483,7 @@ export class Sim {
       for (const [n, f] of found.entries()) {
         hit = true;
         const fall = Math.min(1, Math.max(0, (f.t - d.near) / (d.far - d.near)));
-        const dmg = power * (1 + (d.farShare - 1) * fall) * (f.head ? Math.min(d.head, f.z.kind === "boss" ? BOSS.helmet : Infinity) : 1) * (n ? 0.6 : 1);
+        const dmg = power * (1 + (d.farShare - 1) * fall) * (f.head ? Math.min(d.head, f.z.kind === "boss" ? BOSS.helmet : Infinity) * this.rules.head : this.rules.body) * (n ? 0.6 : 1);
         const acc = best.get(f.z) ?? { damage: 0, head: false, blocked: false, dx, dz };
         best.set(f.z, acc);
         // Shots below the plate still find the shins.
@@ -645,7 +653,7 @@ export class Sim {
     z.fallDir = dx * Math.sin(z.yaw) + dz * Math.cos(z.yaw) > 0 ? 1 : -1;
     if (head) this.player.heads++;
     this.addPoints(how === "melee" ? Math.max(POINTS.melee, f.kill) : head ? f.head : f.kill, boss);
-    this.kill(z);
+    this.kill(z, false, how === "burn" ? "fire" : undefined);
     if (boss) {
       this.emit({ type: "boss", up: false, x: z.x, z: z.z });
       this.drops.push({ id: this.nextId++, type: "ammo", x: z.x - 0.5, z: z.z, life: DROP.life });
@@ -654,17 +662,17 @@ export class Sim {
   }
 
   /** Removes a foe that ended itself, without credit. */
-  drop(z: Zombie): void {
+  drop(z: Zombie, by: Cause | null = "self"): void {
     this.leaveWindow(z);
     z.state = "dead";
     z.t = 0;
-    this.emit({ type: "kill", zombie: z });
+    this.emit(by ? { type: "kill", zombie: z, by } : { type: "kill", zombie: z });
   }
 
-  private kill(z: Zombie, quiet = false): void {
+  private kill(z: Zombie, quiet = false, by?: Cause): void {
     if (z.kind === "swell" && !quiet) this.hazards.prime(z.x, z.z);
     this.player.kills++;
-    this.drop(z);
+    this.drop(z, by ?? null);
   }
 
   // Power-ups
@@ -673,7 +681,7 @@ export class Sim {
     const area = areaAt(this.map, z.x, z.z);
     if (this.dropsThisTide >= DROP.perTide || !area || !this.zones().has(area.zone)) return;
     this.dropChance += 0.003;
-    if (this.rng.next() > this.dropChance) return;
+    if (this.rng.next() > this.dropChance * this.rules.drops) return;
     this.dropChance = 0.01;
     this.dropsThisTide++;
     this.drops.push({ id: this.nextId++, type: this.rng.pick(Object.keys(DROPS) as DropId[]), x: z.x, z: z.z, life: DROP.life });
@@ -851,7 +859,7 @@ export class Sim {
   startTide(tide: number): void {
     this.tide = tide;
     const mood = moodOf(tide);
-    this.toSpawn = Math.round(tideCount(tide) * MOODS[mood].count);
+    this.toSpawn = Math.max(1, Math.round(tideCount(tide) * MOODS[mood].count * this.rules.count));
     this.spawned = 0;
     if (tide > 1) this.player.flasks = Math.min(FLASK.limit, this.player.flasks + FLASK.perTide);
     this.spawnIn = 1.5;
@@ -906,15 +914,15 @@ export class Sim {
     const f = FOES[kind];
     if (kind !== "crew") gait = "run";
     const [lo, hi] = kind === "crew" ? GAIT_SPEED[gait] : f.speed;
-    const hp = zombieHealth(this.tide) * (gait === "sprint" ? 0.5 : 1) * f.hp;
+    const hp = zombieHealth(this.tide) * this.rules.health * (gait === "sprint" ? 0.5 : 1) * f.hp;
     const z: Zombie = {
       id: this.nextId++,
       x: b.def.x + b.def.nx * out - b.def.nz * side, y: b.def.out, z: b.def.z + b.def.nz * out + b.def.nx * side,
-      yaw: Math.atan2(-b.def.nx, -b.def.nz), speed: this.rng.range(lo, hi), moved: 0, gait, hp, maxHp: hp,
+      yaw: Math.atan2(-b.def.nx, -b.def.nz), speed: this.rng.range(lo, hi) * this.rules.speed, moved: 0, gait, hp, maxHp: hp,
       state: "rise", t: 0, window: b, swiped: false, stagger: 0, stun: 0, headless: false, fallDir: 1,
       look: this.rng.next(), slot: this.rng.range(-1, 1), stuck: 0,
       kind, move: "none", ax: 0, az: 1, cool: 1, patience: kind === "angler" ? ANGLE.casts : kind === "bosun" ? PIPE.calls : 0,
-      shield: kind === "hatchman" ? shieldFor(this.tide) : 0, chill: 0, haste: 0, burn: 0, kx: 0, kz: 0, air: 0,
+      shield: kind === "hatchman" ? shieldFor(this.tide) * this.rules.health : 0, chill: 0, haste: 0, burn: 0, kx: 0, kz: 0, air: 0,
     };
     this.meet(kind);
     b.queue.push(z);
@@ -930,9 +938,9 @@ export class Sim {
 
   /** The Harbourmaster is too big for a window, so he comes up through the floor. */
   raiseBoss(): Zombie {
-    const z = this.spawn("walk", "crew"), hp = bossHealth(this.tide), at = openGround(this);
+    const z = this.spawn("walk", "crew"), hp = bossHealth(this.tide) * this.rules.health, at = openGround(this);
     this.leaveWindow(z);
-    Object.assign(z, at, { kind: "boss", hp, maxHp: hp, speed: FOES.boss.speed[0], patience: 2, cool: 1.5, y: groundAt(this.map, at.x, at.z), yaw: Math.atan2(this.player.x - at.x, this.player.z - at.z) });
+    Object.assign(z, at, { kind: "boss", hp, maxHp: hp, speed: FOES.boss.speed[0] * this.rules.speed, patience: 2, cool: 1.5, y: groundAt(this.map, at.x, at.z), yaw: Math.atan2(this.player.x - at.x, this.player.z - at.z) });
     this.meet("boss");
     this.emit({ type: "boss", up: true, ...at });
     return z;
