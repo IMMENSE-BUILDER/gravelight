@@ -377,7 +377,7 @@ export class Level {
           transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
           uniforms: { c: { value: c } },
           vertexShader: "varying float h; varying vec3 n, v; void main(){ h = -position.y / 2.5; vec4 p = modelViewMatrix * vec4(position, 1.0); n = normalMatrix * normal; v = p.xyz; gl_Position = projectionMatrix * p; }",
-          fragmentShader: "uniform vec3 c; varying float h; varying vec3 n, v; void main(){ float e = abs(dot(normalize(n), normalize(v))); gl_FragColor = vec4(c, pow(1.0 - h, 2.2) * 0.1 * e * e * smoothstep(0.4, 2.0, length(v))); }",
+          fragmentShader: "uniform vec3 c; varying float h; varying vec3 n, v; void main(){ float e = abs(dot(normalize(n), normalize(v))); gl_FragColor = vec4(c, pow(max(0.0, 1.0 - h), 2.2) * 0.1 * e * e * smoothstep(0.4, 2.0, length(v))); }",
         }),
       );
       cone.position.set(l.x, l.y, l.z);
@@ -447,7 +447,7 @@ export class Level {
       new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
         vertexShader: "varying float h; varying vec3 n; varying vec3 v; void main(){ h = length(position) / 110.0; vec4 p = modelViewMatrix * vec4(position, 1.0); v = -p.xyz; n = normalMatrix * normal; gl_Position = projectionMatrix * p; }",
-        fragmentShader: "varying float h; varying vec3 n; varying vec3 v; void main(){ float e = abs(dot(normalize(n), normalize(v))); gl_FragColor = vec4(vec3(0.75, 0.9, 1.0), smoothstep(0.0, 0.7, e) * pow(1.0 - h, 1.6) * 0.2); }",
+        fragmentShader: "varying float h; varying vec3 n; varying vec3 v; void main(){ float e = abs(dot(normalize(n), normalize(v))); gl_FragColor = vec4(vec3(0.75, 0.9, 1.0), smoothstep(0.0, 0.7, e) * pow(max(0.0, 1.0 - h), 1.6) * 0.2); }",
       }),
     );
     cone.rotation.x = 0.17;
