@@ -7,6 +7,7 @@ import { clearLine, pushOut, rayColumn, raySphere, rayWorld } from "./collide";
 import { buildMap, type DoorDef, type GameMap, type StationDef, type WindowDef, type ZoneId } from "./map";
 import { Nav } from "./nav";
 import { Rng } from "./rng";
+import { STANDARD, type Rules } from "./rules";
 
 export interface SimInput {
   moveX: number;
@@ -120,24 +121,28 @@ export class Sim {
   private meleeDone = false;
   private nextGun = 0;
   private spawnIn = 0;
-  private navIn = 0;
+  navIn = 0;
   private repairT = 0;
   private boardPoints = 0;
   private dropsThisTide = 0;
-  private dropChance = 0.02;
-  private nextId = 1;
+  dropChance = 0.02;
+  nextId = 1;
   private prev = idleInput();
   private readonly dir = { x: 0, z: 0 };
 
-  constructor(seed: number) {
+  constructor(seed: number, readonly rules: Rules = STANDARD) {
     this.rng = new Rng(seed);
     this.map = buildMap();
     this.nav = new Nav(this.map);
-    this.barriers = this.map.windows.map((def) => ({ def, boards: ZOMBIE.boards, queue: [] }));
+    this.barriers = this.map.windows.map((def) => ({ def, boards: rules.boards, queue: [] }));
     this.player.x = this.map.spawn.x;
     this.player.z = this.map.spawn.z;
-    this.guns.push(this.makeGun("warden"));
-    this.guns[0].reserve = 40;
+    this.guns.push(this.makeGun(rules.weapon));
+    this.guns[0].reserve = rules.reserve;
+    this.player.points = rules.points;
+    this.player.perks.push(...rules.perks);
+    for (const d of [...this.map.doors].sort((a, b) => a.cost - b.cost).slice(0, rules.doors)) this.openDoor(d.id);
+    this.events.length = 0;
     this.nav.setTarget(this.player.x, this.player.z);
   }
 
@@ -245,7 +250,7 @@ export class Sim {
   private hurt(damage: number, fromX: number, fromZ: number): void {
     const p = this.player;
     if (p.dead) return;
-    p.hp -= damage;
+    p.hp -= damage * this.rules.damage;
     p.lastHurt = this.time;
     this.pressure = Math.min(1, this.pressure + 0.45);
     this.emit({ type: "hurt", angle: Math.atan2(-(fromX - p.x), -(fromZ - p.z)) - p.yaw });
@@ -360,7 +365,7 @@ export class Sim {
       for (const [n, f] of found.entries()) {
         hit = true;
         const fall = Math.min(1, Math.max(0, (f.t - d.near) / (d.far - d.near)));
-        const dmg = d.damage * (1 + (d.farShare - 1) * fall) * (g.upgraded ? UPGRADE.damage : 1) * (f.head ? d.head : 1) * (n ? 0.6 : 1);
+        const dmg = d.damage * (1 + (d.farShare - 1) * fall) * (g.upgraded ? UPGRADE.damage : 1) * (f.head ? d.head * this.rules.head : this.rules.body) * (n ? 0.6 : 1);
         const acc = best.get(f.z) ?? { damage: 0, head: false, dx, dz };
         acc.damage += dmg;
         acc.head ||= f.head;
@@ -435,7 +440,7 @@ export class Sim {
     const b = this.map.bounds;
     if (this.dropsThisTide >= DROP.perTide || z.x < b.x0 + 0.4 || z.x > b.x1 - 0.4 || z.z < b.z0 + 0.4 || z.z > b.z1 - 0.4) return;
     this.dropChance += 0.003;
-    if (this.rng.next() > this.dropChance) return;
+    if (this.rng.next() > this.dropChance * this.rules.drops) return;
     this.dropChance = 0.01;
     this.dropsThisTide++;
     this.drops.push({ id: this.nextId++, type: this.rng.pick(Object.keys(DROPS) as DropId[]), x: z.x, z: z.z, life: DROP.life });
@@ -581,7 +586,7 @@ export class Sim {
 
   startTide(tide: number): void {
     this.tide = tide;
-    this.toSpawn = tideCount(tide);
+    this.toSpawn = Math.max(1, Math.round(tideCount(tide) * this.rules.count));
     this.spawnIn = 1.5;
     this.rest = 0;
     this.boardPoints = 0;
@@ -625,11 +630,11 @@ export class Sim {
     const { b } = this.rng.pick(near);
     const side = this.rng.range(-3, 3), out = this.rng.range(6.5, 9.5);
     const [lo, hi] = GAIT_SPEED[gait];
-    const hp = zombieHealth(this.tide) * (gait === "sprint" ? 0.5 : 1);
+    const hp = zombieHealth(this.tide) * this.rules.health * (gait === "sprint" ? 0.5 : 1);
     const z: Zombie = {
       id: this.nextId++,
       x: b.def.x + b.def.nx * out - b.def.nz * side, y: 0, z: b.def.z + b.def.nz * out + b.def.nx * side,
-      yaw: Math.atan2(-b.def.nx, -b.def.nz), speed: this.rng.range(lo, hi), moved: 0, gait, hp, maxHp: hp,
+      yaw: Math.atan2(-b.def.nx, -b.def.nz), speed: this.rng.range(lo, hi) * this.rules.speed, moved: 0, gait, hp, maxHp: hp,
       state: "rise", t: 0, window: b, swiped: false, stagger: 0, stun: 0, headless: false, fallDir: 1,
       look: this.rng.next(), slot: this.rng.range(-1, 1), stuck: 0,
     };
