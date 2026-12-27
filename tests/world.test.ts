@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OBJECTIVE, STEP, TRAP } from "../src/sim/balance";
+import { clearLine, pushOut } from "../src/sim/collide";
 import { areaAt, groundAt, type ZoneId } from "../src/sim/map";
 import { Nav } from "../src/sim/nav";
 import { idleInput, Sim, type SimInput } from "../src/sim/sim";
@@ -149,6 +150,16 @@ const fend = (s: Sim) => {
   if (z) s["damage"](z, 1e9, false, "gun", 0, 1);
 };
 
+/** An open spot next to a task with nothing solid in between. */
+const standAt = (s: Sim, t: { x: number; z: number }) => {
+  for (let a = 0; a < 6.28; a += 0.3) {
+    const x = t.x + Math.sin(a) * 1.1, z = t.z + Math.cos(a) * 1.1, q = { x, z }, y = groundAt(s.map, x, z) + 1.2;
+    pushOut(q, 0.4, s.map.solids);
+    if (areaAt(s.map, x, z) && Math.hypot(q.x - x, q.z - z) < 0.01 && clearLine(x, y, z, t.x, y, t.z, s.map.solids)) return q;
+  }
+  throw new Error(`nowhere to stand near ${t.x},${t.z}`);
+};
+
 /** Uses whatever prompt is at a task: walks up, faces it and holds the button. */
 const perform = (s: Sim, w: Walker, id: string, limit = 60) => {
   const find = () => [...s.objectives.tasks(), ...s.traps.tasks()].find((t) => t.id === id);
@@ -156,7 +167,9 @@ const perform = (s: Sim, w: Walker, id: string, limit = 60) => {
     const t = find();
     if (!t) return true;
     fend(s);
-    const at = w.input(t.x, t.z, 1.25);
+    const p = s.player, from = standAt(s, t);
+    const ready = Math.hypot(t.x - p.x, t.z - p.z) < 1.45 && clearLine(p.x, p.y + 1.2, p.z, t.x, p.y + 1.2, t.z, s.map.solids);
+    const at = ready ? null : w.input(from.x, from.z, 0.1);
     s.step(at ?? { ...idleInput(), yaw: Math.atan2(-(t.x - s.player.x), -(t.z - s.player.z)), use: i % 240 !== 0 });
     if (s.escaped) return true;
   }
