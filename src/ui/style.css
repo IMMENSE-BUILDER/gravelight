@@ -1,0 +1,73 @@
+:root { --ink: #e9e4d6; --dim: #a8b3b6; --brass: #e8b458; --sea: #8fd8df; --red: #ff6a55; --bg: #0b1118; --font: "Barlow Condensed", "Arial Narrow", sans-serif; --hud: 1; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); font-weight: 500; overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+#game canvas { display: block; }
+#game, #hud, #menu, #touch { position: fixed; inset: 0; }
+
+#hud { pointer-events: none; display: none; font-size: calc(20px * var(--hud)); text-shadow: 0 1px 3px #000c; font-variant-numeric: tabular-nums; --m: calc(1.3em + env(safe-area-inset-left, 0px)); }
+#hud.on { display: block; }
+#hud > div { position: absolute; }
+#cross { left: 50%; top: 50%; }
+#cross i { position: absolute; background: #f3efe4; box-shadow: 0 0 2px #000; }
+#cross i:nth-child(-n+2) { width: 9px; height: 2px; top: -1px; }
+#cross i:nth-child(n+3) { width: 2px; height: 9px; left: -1px; }
+#cross i:nth-child(1) { left: var(--g); } #cross i:nth-child(2) { right: var(--g); }
+#cross i:nth-child(3) { top: var(--g); } #cross i:nth-child(4) { bottom: var(--g); }
+#hit { left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; opacity: 0; transform: rotate(45deg); --c: #fff;
+  background: linear-gradient(var(--c), var(--c)) 50% 0/2px 8px, linear-gradient(var(--c), var(--c)) 50% 100%/2px 8px, linear-gradient(var(--c), var(--c)) 0 50%/8px 2px, linear-gradient(var(--c), var(--c)) 100% 50%/8px 2px; background-repeat: no-repeat; }
+#hit.head { --c: var(--brass); } #hit.kill { --c: var(--red); }
+#arc { left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px; opacity: 0; transform: rotate(var(--a)); border-radius: 50%; background: conic-gradient(from -24deg, transparent, #ff4a38 24deg, transparent 48deg); -webkit-mask: radial-gradient(closest-side, transparent 88%, #000 90%); mask: radial-gradient(closest-side, transparent 88%, #000 90%); }
+#tide { left: var(--m); top: 1.1em; display: grid; grid-template-columns: auto auto; column-gap: .55em; align-items: end; line-height: 1; }
+#tide small { font-size: .95em; color: var(--sea); padding-bottom: .2em; }
+#tide b { font-size: 2.9em; font-weight: 700; line-height: .8; }
+#tide span { grid-column: 1 / -1; color: var(--dim); margin-top: .55em; }
+#banner { left: 0; right: 0; top: 17%; text-align: center; opacity: 0; transition: opacity .5s; }
+#banner.on { opacity: 1; transition-duration: .12s; }
+#banner b { display: block; font-size: 3em; font-weight: 700; line-height: 1; }
+#banner span { font-size: 1.2em; color: var(--dim); }
+#timers { right: var(--m); top: 1.2em; display: grid; gap: .3em; text-align: right; }
+#timers i { font-style: normal; color: var(--brass); } #timers b { display: inline-block; min-width: 1.3em; color: var(--ink); }
+#prompt { left: 0; right: 0; top: 60%; text-align: center; font-size: 1.2em; }
+#prompt kbd { font: inherit; font-weight: 700; padding: .02em .45em; margin-right: .25em; border-radius: 4px; background: var(--ink); color: #10161b; text-shadow: none; }
+#prompt b { color: var(--brass); font-weight: 700; } #prompt b.poor { color: var(--red); }
+#caption { left: 0; right: 0; bottom: 14%; text-align: center; color: var(--dim); }
+#bank { left: var(--m); bottom: calc(1.1em + env(safe-area-inset-bottom, 0px)); line-height: 1; }
+#bank > b { font-size: 2.3em; font-weight: 700; color: var(--brass); } #bank > span { margin-left: .5em; font-size: 1.2em; } #bank > span.spent { color: var(--red); }
+.perks { display: flex; gap: .4em; margin-top: .55em; } .perks:empty { display: none; }
+.perks i { font-style: normal; font-weight: 600; padding: .22em .5em; border-radius: 4px; color: #0b1118; text-shadow: none; background: #fff; }
+.perks .iron { background: #ff8577; } .perks .hands { background: #7be0ff; } .perks .legs { background: #ffcf66; } .perks .wind { background: #98f7bd; }
+#gun { right: calc(1.3em + env(safe-area-inset-right, 0px)); bottom: calc(1.1em + env(safe-area-inset-bottom, 0px)); text-align: right; line-height: 1; }
+#gun small { display: block; font-size: 1em; color: var(--dim); margin-bottom: .3em; } #gun b { font-size: 3em; font-weight: 700; line-height: .85; } #gun b.low { color: var(--red); } #gun span { font-size: 1.4em; color: var(--dim); margin-left: .4em; }
+
+#menu { display: none; padding: max(24px, env(safe-area-inset-top)) max(7vw, 24px); overflow: auto; background: linear-gradient(90deg, #070b10f2, #070b10b8 42%, #070b1000 78%); }
+#menu.on { display: flex; flex-direction: column; justify-content: safe center; align-items: flex-start; gap: 22px; }
+#menu.loading { background: var(--bg); }
+#menu.pause, #menu.settings, #menu.controls, #menu.over { background: #070b10d6; }
+#menu h1 { font-size: clamp(60px, 11vw, 148px); font-weight: 700; line-height: .82; letter-spacing: -.015em; }
+#menu h2 { font-size: clamp(40px, 6vw, 72px); font-weight: 700; line-height: .95; }
+#menu p { font-size: clamp(19px, 1.8vw, 24px); max-width: 30ch; line-height: 1.3; color: #c9d1d0; }
+#menu nav { display: grid; gap: 4px; min-width: 250px; }
+#menu button { all: unset; box-sizing: border-box; cursor: pointer; font-size: 24px; font-weight: 600; min-height: 46px; padding: 7px 16px; border-radius: 6px; color: var(--ink); }
+#menu button.main { background: var(--brass); color: #14100a; }
+#menu button:hover { background: #ffffff1c; } #menu button.main:hover { background: #f5c873; }
+#menu button:active { transform: translateY(1px); }
+#menu :focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+#menu footer { font-size: 19px; color: var(--dim); }
+#menu dl { display: flex; flex-wrap: wrap; gap: 12px 40px; } #menu dt { font-size: 18px; color: var(--dim); } #menu dd { font-size: 40px; font-weight: 700; line-height: 1; }
+#menu form { display: grid; gap: 4px; width: min(560px, 100%); }
+#menu label { display: grid; grid-template-columns: 1fr minmax(120px, 210px) 56px; gap: 14px; align-items: center; min-height: 40px; font-size: 20px; }
+#menu input, #menu select { font: inherit; accent-color: var(--brass); } #menu input[type=checkbox] { width: 22px; height: 22px; } #menu select { color: var(--ink); background: #1a242c; border: 1px solid #41525c; border-radius: 6px; padding: 5px 8px; } #menu output { text-align: right; color: var(--dim); }
+#menu table { border-collapse: collapse; font-size: 20px; width: min(680px, 100%); } #menu th, #menu td { text-align: left; padding: 6px 18px 6px 0; border-bottom: 1px solid #ffffff1c; font-weight: 500; } #menu thead th { color: var(--dim); } #menu td { color: #c9d1d0; }
+
+#touch { display: none; touch-action: none; } #touch.on { display: block; }
+#touch .stick { position: absolute; left: 92px; top: auto; bottom: -14px; width: 116px; height: 116px; margin: -58px; border-radius: 50%; border: 2px solid #ffffff3d; background: #0b111838; transform: translateY(-104px); }
+#touch .stick[style] { transform: none; } #touch .stick b { position: absolute; inset: 32px; border-radius: 50%; background: #e9e4d680; }
+#touch button { all: unset; position: absolute; box-sizing: border-box; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; font-weight: 600; background: #0b111875; border: 2px solid #ffffff4a; touch-action: none; }
+#touch button.down { background: #e8b45899; }
+#touch [data-a=fire] { right: 28px; bottom: 82px; width: 88px; height: 88px; font-size: 20px; border-color: var(--brass); } #touch [data-a=ads] { right: 128px; bottom: 66px; } #touch [data-a=reload] { right: 118px; bottom: 138px; } #touch [data-a=use] { right: 48px; bottom: 182px; } #touch [data-a=melee] { right: 200px; bottom: 100px; } #touch [data-a=swap] { right: 190px; bottom: 24px; } #touch [data-a=pause] { right: 20px; top: 14px; height: 44px; width: 74px; border-radius: 10px; }
+@media (pointer: coarse), (max-height: 480px) {
+  #hud { font-size: calc(16px * var(--hud)); } #bank { left: 200px; } #gun { right: 50%; transform: translateX(50%); } #timers { right: 110px; }
+  #menu.on { gap: 12px; } #menu h1 { font-size: clamp(44px, 9vw, 90px); } #menu h2 { font-size: 34px; } #menu button { font-size: 20px; min-height: 44px; } #menu.on.settings, #menu.on.controls { justify-content: flex-start; }
+}
+@media (orientation: portrait) and (pointer: coarse) { #bank { left: 16px; bottom: auto; top: 96px; } #gun { bottom: 250px; } }
+@media (prefers-reduced-motion: reduce) { #banner { transition: none; } }
