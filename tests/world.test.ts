@@ -298,3 +298,18 @@ describe("traps", () => {
     expect(arch.t).toBe(0);
   });
 });
+
+describe("boarding", () => {
+  it("ends the run before anything else can happen that step", () => {
+    const s = quiet(), { berth } = s.map;
+    openAll(s);
+    s.tide = 1;
+    Object.assign(s.objectives.state, { stage: "board", sail: OBJECTIVE.boardTime });
+    Object.assign(s.player, { x: berth.x, z: berth.z + 1.2 });
+    const points = s.player.points;
+    run(s, OBJECTIVE.boardTime + 0.1, { use: true });
+    expect(s.escaped).toBe(true);
+    expect(s.player.points).toBe(points);
+    expect(s.events.some((e) => e.type === "objective")).toBe(false);
+  });
+});

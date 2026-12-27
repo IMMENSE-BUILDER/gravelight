@@ -202,6 +202,7 @@ export class Sim {
     this.updatePlayer(input, dt);
     this.updateGun(input, dt);
     this.updateInteract(input, dt);
+    if (this.escaped) return;
     this.objectives.step(dt);
     this.traps.step(dt);
     this.navIn -= dt;
