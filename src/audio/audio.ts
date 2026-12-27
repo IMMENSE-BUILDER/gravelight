@@ -184,7 +184,9 @@ export class Audio {
         break;
       }
       case "swing": {
-        const z = sim.zombies.find((q) => q.x === e.x && q.z === e.z);
+        // A swing at a window reports the window, and crowding can nudge the attacker, so take the nearest.
+        let z: Zombie | null = null, near = 2.5;
+        for (const q of sim.zombies) { const d = Math.hypot(q.x - e.x, q.z - e.z); if (q.state !== "dead" && d < near) { near = d; z = q; } }
         if (z) this.speak(sim, z, "attack");
         s.burst(this.at(sim, e.x, e.z, 0.6), { f: 380, to: 1200, q: 1.2, gain: 0.35, len: 0.24, attack: 0.14, delay: 0.22 });
         break;
