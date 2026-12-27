@@ -518,8 +518,8 @@ export class Sim {
       if (s > score) { score = s; best = t; }
     };
     for (const door of this.map.doors) if (!this.openDoors.has(door.id)) consider(door.x, door.z, 2, { kind: "door", door });
-    for (const task of this.objectives.tasks()) consider(task.x, task.z, task.range, { kind: "task", task });
-    if (this.objectives.powered) for (const task of this.traps.tasks()) consider(task.x, task.z, task.range, { kind: "task", task });
+    for (const task of [...this.objectives.tasks(), ...(this.objectives.powered ? this.traps.tasks() : [])])
+      if (clearLine(p.x, p.y + 1.2, p.z, task.x, p.y + 1.2, task.z, this.map.solids)) consider(task.x, task.z, task.range, { kind: "task", task });
     for (const station of this.map.stations) consider(station.x, station.z, 2.1, { kind: "station", station });
     for (const barrier of this.barriers)
       if (barrier.boards < ZOMBIE.boards) consider(barrier.def.x, barrier.def.z, 1.7, { kind: "window", barrier });

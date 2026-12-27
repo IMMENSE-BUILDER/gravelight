@@ -313,3 +313,16 @@ describe("boarding", () => {
     expect(s.events.some((e) => e.type === "objective")).toBe(false);
   });
 });
+
+describe("walls", () => {
+  it("keep a fuse out of reach from the next room", () => {
+    const s = quiet(), at = s.map.fuses[1][1];
+    s.objectives.state.fuses[1].spot = 1;
+    Object.assign(s.player, { x: at.x, z: 5.4 });
+    run(s, STEP, { yaw: Math.PI });
+    expect(s.prompt?.text).not.toBe("Take the fuse");
+    Object.assign(s.player, { x: at.x, z: at.z + 1.2 });
+    run(s, STEP);
+    expect(s.prompt?.text).toBe("Take the fuse");
+  });
+});
