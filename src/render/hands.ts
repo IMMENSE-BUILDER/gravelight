@@ -70,8 +70,11 @@ export class Hands {
     for (const x of this.models.values()) x.group.visible = x === m;
     this.model = m;
 
-    this.kickVel += (-this.kick * 260 - this.kickVel * 24) * dt;
-    this.kick += this.kickVel * dt;
+    // Small slices keep the spring stable at low frame rates.
+    for (let n = Math.ceil(dt * 60), h = dt / Math.max(1, n); n > 0; n--) {
+      this.kickVel += (-this.kick * 260 - this.kickVel * 24) * h;
+      this.kick += this.kickVel * h;
+    }
     this.slide = Math.max(0, this.slide - dt * (id === "breaker" || id === "longwatch" ? 1.6 : 13));
     const sp = this.spark.material as THREE.SpriteMaterial;
     sp.opacity = Math.max(0, sp.opacity - dt * 22);
