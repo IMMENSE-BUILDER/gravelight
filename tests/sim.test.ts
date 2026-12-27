@@ -247,4 +247,10 @@ describe("cover", () => {
     run(s, 0.8);
     expect(s.player.hp).toBe(PLAYER.health);
   });
+  it("stops a player strike", () => {
+    const s = quiet();
+    const z = splitByPillar(s);
+    run(s, 0.3, { melee: true, yaw: -Math.PI / 2 });
+    expect(z.hp).toBe(z.maxHp);
+  });
 });

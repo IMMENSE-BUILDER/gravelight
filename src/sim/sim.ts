@@ -388,7 +388,7 @@ export class Sim {
     for (const z of this.zombies) {
       if (z.state === "dead" || z.state === "rise") continue;
       const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz);
-      if (d < bd && (dx * -Math.sin(p.yaw) + dz * -Math.cos(p.yaw)) / Math.max(d, 1e-4) > 0.55) {
+      if (d < bd && (dx * -Math.sin(p.yaw) + dz * -Math.cos(p.yaw)) / Math.max(d, 1e-4) > 0.55 && this.inReach(z)) {
         bd = d;
         target = z;
       }
