@@ -93,7 +93,7 @@ const menu = new Menu($("menu"), settings, session, {
     const old = session.setup ?? last;
     if (session.setup) session.finish(sim, "left");
     if (old?.kind === "daily") begin(session.startDaily(old.date));
-    else begin(session.start(session.profile.last.difficulty, session.profile.last.kit, newSeed()));
+    else begin(session.start(old?.difficulty ?? "standard", old?.kit ?? "keeper", newSeed()));
   },
   resume: () => enter(),
   quit() {
