@@ -720,7 +720,7 @@ export class Sim {
         }
         if (!z.swiped && z.t >= ZOMBIE.hitAt) {
           z.swiped = true;
-          if (d < ZOMBIE.reach && z.stagger === 0) this.hurt(ZOMBIE.damage, z.x, z.z);
+          if (d < ZOMBIE.reach && z.stagger === 0 && this.inReach(z)) this.hurt(ZOMBIE.damage, z.x, z.z);
         }
         if (z.t >= ZOMBIE.attackTime) this.set(z, "chase");
         return;
@@ -757,10 +757,15 @@ export class Sim {
     z.swiped = false;
   }
 
+  /** True when nothing solid stands between a zombie and the player at arm height. */
+  private inReach(z: Zombie): boolean {
+    return clearLine(z.x, 1.2, z.z, this.player.x, 1.2, this.player.z, this.map.solids);
+  }
+
   private chase(z: Zombie, dt: number): void {
     const p = this.player, dx = p.x - z.x, dz = p.z - z.z, d = Math.hypot(dx, dz);
     if (p.dead) return;
-    if (d < 1.15 && z.stagger === 0 && clearLine(z.x, 1.2, z.z, p.x, 1.2, p.z, this.map.solids)) {
+    if (d < 1.15 && z.stagger === 0 && this.inReach(z)) {
       z.swiped = false;
       this.set(z, "attack");
       this.emit({ type: "swing", x: z.x, z: z.z });

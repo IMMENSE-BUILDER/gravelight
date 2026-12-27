@@ -232,3 +232,19 @@ describe("shell reload", () => {
     expect(s.held.mag).toBe(mag - 1);
   });
 });
+
+const splitByPillar = (s: Sim) => {
+  s.map.solids.push({ x0: -4.05, x1: -3.95, z0: -0.5, z1: 0.5, y0: 0, y1: 3, kind: "wall", shot: true, enabled: true });
+  Object.assign(s.player, { x: -4.5, z: 0 });
+  return place(s, -3.6, 0);
+};
+
+describe("cover", () => {
+  it("stops a swing that has already started", () => {
+    const s = quiet();
+    const z = splitByPillar(s);
+    z.state = "attack";
+    run(s, 0.8);
+    expect(s.player.hp).toBe(PLAYER.health);
+  });
+});
