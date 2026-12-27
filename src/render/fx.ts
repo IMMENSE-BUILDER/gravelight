@@ -140,7 +140,17 @@ export class Fx {
       g.rotation.y = time * 1.8;
       g.visible = d.life > 7 || Math.sin(d.life * 14) > -0.3;
     }
-    for (const [id, g] of this.drops) if (!list.some((d) => d.id === id)) { this.group.remove(g); this.drops.delete(id); }
+    for (const [id, g] of this.drops) if (!list.some((d) => d.id === id)) this.removeDrop(id, g);
+  }
+
+  private removeDrop(id: number, g: THREE.Group): void {
+    this.group.remove(g);
+    this.drops.delete(id);
+    for (const o of g.children) {
+      // Sprites share one geometry inside Three.js, so only their material is freed.
+      if (o instanceof THREE.Mesh) o.geometry.dispose();
+      if (o instanceof THREE.Mesh || o instanceof THREE.Sprite) o.material.dispose();
+    }
   }
 
   update(dt: number, height: number): void {
@@ -161,7 +171,6 @@ export class Fx {
   clear(): void {
     this.life.fill(0);
     this.stain = this.hole = this.stains.count = this.marks.count = 0;
-    for (const g of this.drops.values()) this.group.remove(g);
-    this.drops.clear();
+    for (const [id, g] of this.drops) this.removeDrop(id, g);
   }
 }
