@@ -16,7 +16,7 @@ const RANGES: [keyof Settings, string, number, number, number, (v: number) => st
 const CHECKS: [keyof Settings, string][] = [["invertY", "Invert vertical look"], ["flashes", "Lightning and screen flashes"], ["subtitles", "Sound captions"]];
 const CONTROLS = [
   ["Move", "W A S D", "Left stick"], ["Look", "Mouse", "Right stick"], ["Fire", "Left click", "RT"], ["Aim", "Right click", "LT"],
-  ["Use, buy, repair", "E or F", "A"], ["Reload", "R", "X"], ["Swap gun", "Q, wheel, 1, 2", "Y"], ["Strike", "V", "RB"], ["Sprint", "Shift", "Press left stick"], ["Pause", "Esc", "Start"],
+  ["Use, buy, repair", "E or F", "A"], ["Reload", "R", "X"], ["Swap gun", "Q, wheel, 1, 2", "Y"], ["Strike", "V", "RB"], ["Throw a fire flask", "G", "LB"], ["Sprint", "Shift", "Press left stick"], ["Pause", "Esc", "Start"],
 ];
 
 export class Menu {

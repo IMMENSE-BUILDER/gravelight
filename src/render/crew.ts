@@ -224,6 +224,7 @@ export class Crew {
     for (const b of this.bodies.values()) b.seen = false;
     const c = this.col, m = new THREE.Matrix4(), n = new THREE.Matrix4();
     for (const z of zombies) {
+      if (z.kind !== "crew") continue;
       let b = this.bodies.get(z.id);
       if (!b) this.bodies.set(z.id, (b = { pose: this.goal(z, { phase: 0 } as Body), phase: z.look * 6, px: z.x, pz: z.z, seen: true, r: 0, g: 0, b: 0, probe: 0 }));
       b.seen = true;

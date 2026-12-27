@@ -4,6 +4,7 @@ import { DOOR_H, DOOR_W, SILL, WALL_H, WALL_T, WINDOW_TOP, WINDOW_W, type GameMa
 import type { Sim } from "../sim/sim";
 import { Baker, useBake, type BakeLight } from "./bake";
 import { gunModel } from "./guns";
+import { supplyModel } from "./supplies";
 import { Mesher } from "./mesher";
 import { decal, softDot, type Surface, type SurfaceName } from "./textures";
 
@@ -325,11 +326,13 @@ export class Level {
       if (s.type === "gun") {
         add(new THREE.BoxGeometry(1.3, 0.62, 0.05), mats.wood, 0, 1.55, 0);
         for (const x of [-0.4, 0.4]) add(new THREE.BoxGeometry(0.05, 0.05, 0.14), mats.iron, x, 1.46, 0.08);
-        const model = gunModel(s.weapon, false);
+        const model = gunModel(s.weapon, 0);
         model.group.rotation.y = Math.PI / 2;
         model.group.position.set(s.weapon === "warden" ? 0.06 : 0.16, 1.56, 0.13);
         g.add(model.group);
         plate(sign(s.weapon, `${s.cost} points`, "#e8b458"), 0.72, 0.225, 0, 2.03, 0.03);
+      } else if (s.type === "supply") {
+        supplyModel(s.supply, add, plate, mats, sign);
       } else if (s.type === "bench") {
         add(new THREE.BoxGeometry(2, 0.1, 0.8), mats.wood, 0, 0.95, 0);
         for (const x of [-0.88, 0.88]) for (const z of [-0.3, 0.3]) add(new THREE.BoxGeometry(0.1, 0.9, 0.1), mats.iron, x, 0.45, z);

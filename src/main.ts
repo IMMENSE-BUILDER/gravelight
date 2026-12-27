@@ -6,6 +6,7 @@ import { Input } from "./input/input";
 import { View } from "./render/view";
 import { STEP } from "./sim/balance";
 import { Sim } from "./sim/sim";
+import { CombatHud } from "./ui/combat-hud";
 import { Hud } from "./ui/hud";
 import { Menu } from "./ui/menu";
 import { loadSettings, recordRun, saveSettings, type Settings } from "./ui/store";
@@ -15,6 +16,7 @@ const $ = (id: string) => document.getElementById(id)!;
 const settings = loadSettings();
 const audio = new Audio();
 const hud = new Hud($("hud"));
+const combatHud = new CombatHud($("hud"));
 let state: "menu" | "playing" | "paused" | "over" = "menu";
 let sim = new Sim(1);
 let view: View;
@@ -39,6 +41,7 @@ const menu = new Menu($("menu"), settings, {
     audio.start();
     sim = new Sim((Math.random() * 2 ** 32) >>> 0);
     view.reset(sim);
+    combatHud.reset();
     input.yaw = sim.map.spawn.yaw;
     input.pitch = 0;
     enter();
@@ -91,6 +94,7 @@ function frame(now: number): void {
         view.handle(e, sim);
         audio.handle(e, sim);
         hud.handle(e, input.device);
+        combatHud.handle(e);
         if (e.type === "death") {
           overIn = 2.4;
           record = recordRun({ tide: sim.tide, kills: sim.player.kills, points: sim.player.earned });
@@ -99,6 +103,7 @@ function frame(now: number): void {
       sim.events.length = 0;
     }
     hud.update(dt, sim, input.device, innerHeight, view.camera.fov);
+    combatHud.update(dt, sim);
     if (sim.player.dead && (overIn -= dt) <= 0) {
       state = "over";
       input.setActive(false);
@@ -118,6 +123,7 @@ async function boot(): Promise<void> {
   await document.fonts.load("600 40px 'Barlow Condensed'").catch(() => {});
   await new Promise((r) => setTimeout(r, 30));
   view = new View($("game"), sim);
+  view.combat.foes.onStep = (x, z) => audio.zombieStep(sim, x, z);
   view.crew.onStep = (x, z) => audio.zombieStep(sim, x, z);
   view.level.onThunder = (d) => audio.thunder(d);
   input = new Input(view.gl.domElement);
@@ -127,7 +133,9 @@ async function boot(): Promise<void> {
     audio.suspend(document.hidden);
   });
   apply(settings);
+  view.combat.warm(true);
   await view.gl.compileAsync(view.scene, view.camera);
+  view.combat.warm(false);
   menu.show("main");
   requestAnimationFrame((t) => { last = t; frame(t); });
 }

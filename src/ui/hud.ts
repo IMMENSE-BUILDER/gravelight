@@ -1,4 +1,4 @@
-import { DROPS, PERKS } from "../sim/balance";
+import { DROPS, PERKS, WEAPONS } from "../sim/balance";
 import type { Device } from "../input/input";
 import type { Sim, SimEvent } from "../sim/sim";
 
@@ -8,7 +8,7 @@ const TIPS = [
   "Head shots pay 110 points. Body kills pay 70.",
   "Boards with gaps let them reach through. Step back.",
   "Orange eyes run faster than you walk.",
-  "The workbench in the Boathouse doubles a gun's damage.",
+  "Throw fire flasks at crowds. You get one more each tide.",
 ];
 
 /** Heads-up display. Only touches the page when a value changes. */
@@ -68,10 +68,10 @@ export class Hud {
       case "ebb": this.note("The tide goes out", "Repair, reload and spend.", 3.2); break;
       case "drop": this.note(DROPS[e.drop]); break;
       case "perk": this.note(PERKS[e.perk].name, PERKS[e.perk].blurb); break;
-      case "upgrade": this.note("Gun upgraded", "Double damage and more ammo."); break;
+      case "upgrade": this.note(`${WEAPONS[e.weapon].name} ${["", "II", "III", "IV"][e.tier]}`, e.tier === 3 ? `Now with ${WEAPONS[e.weapon].trait}.` : "More damage and more ammo."); break;
       case "revive": this.note("Second Wind", "Get moving."); break;
       case "points": this.gain = this.gainT > 0 && Math.sign(this.gain) === Math.sign(e.amount) ? this.gain + e.amount : e.amount; this.gainT = 1.1; break;
-      case "hitmark": this.mark = e.kill ? 0.24 : 0.12; this.el["#hit"].className = e.kill ? "kill" : e.head ? "head" : ""; break;
+      case "hitmark": this.mark = e.kill ? 0.24 : 0.12; this.el["#hit"].className = e.blocked ? "blocked" : e.kill ? "kill" : e.head ? "head" : ""; break;
       case "hurt": this.hurtT = 1; this.el["#arc"].style.setProperty("--a", `${-e.angle}rad`); break;
       case "board": if (!e.up) this.caption("[Boards splinter]"); break;
       case "swing": this.caption("[Snarl, close]"); break;
@@ -87,7 +87,7 @@ export class Hud {
     this.set("gain", this.gainT > 0 ? `${this.gain > 0 ? "+" : ""}${this.gain}` : "");
     this.el.gain.classList.toggle("spent", this.gain < 0);
     this.set("perks", p.perks.map((k) => `<i class="${k}">${PERKS[k].name}</i>`).join(""), true);
-    this.set("name", g.def.name + (g.upgraded ? " II" : ""));
+    this.set("name", g.def.name + (["", " II", " III", " IV"][g.tier]));
     this.set("mag", String(g.mag));
     this.set("reserve", String(g.reserve));
     this.el.mag.classList.toggle("low", g.mag <= sim.magSize(g) * 0.25);

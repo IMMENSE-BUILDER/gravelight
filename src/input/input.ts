@@ -1,11 +1,11 @@
 import { idleInput, type Sim, type SimInput } from "../sim/sim";
 
-export type Action = "fire" | "ads" | "reload" | "use" | "melee" | "swap" | "sprint";
-const KEYS: Record<string, Action> = { KeyR: "reload", KeyE: "use", KeyF: "use", KeyV: "melee", KeyQ: "swap", ShiftLeft: "sprint", ShiftRight: "sprint" };
+export type Action = "fire" | "ads" | "reload" | "use" | "melee" | "throw" | "swap" | "sprint";
+const KEYS: Record<string, Action> = { KeyR: "reload", KeyE: "use", KeyF: "use", KeyV: "melee", KeyG: "throw", KeyQ: "swap", ShiftLeft: "sprint", ShiftRight: "sprint" };
 const MOUSE: Record<number, Action> = { 0: "fire", 2: "ads", 1: "melee" };
-const PAD: [number, Action][] = [[7, "fire"], [6, "ads"], [2, "reload"], [0, "use"], [5, "melee"], [3, "swap"], [10, "sprint"]];
-const PULSE: readonly Action[] = ["fire", "reload", "use", "melee", "swap"];
-const TOUCH: [Action, string][] = [["fire", "Fire"], ["ads", "Aim"], ["reload", "Reload"], ["use", "Use"], ["melee", "Strike"], ["swap", "Swap"]];
+const PAD: [number, Action][] = [[7, "fire"], [6, "ads"], [2, "reload"], [0, "use"], [5, "melee"], [4, "throw"], [3, "swap"], [10, "sprint"]];
+const PULSE: readonly Action[] = ["fire", "reload", "use", "melee", "throw", "swap"];
+const TOUCH: [Action, string][] = [["fire", "Fire"], ["ads", "Aim"], ["reload", "Reload"], ["use", "Use"], ["melee", "Strike"], ["throw", "Throw"], ["swap", "Swap"]];
 
 export type Device = "keys" | "pad" | "touch";
 
@@ -190,6 +190,7 @@ export class Input {
     o.reload = on("reload");
     o.use = on("use");
     o.melee = on("melee");
+    o.throw = on("throw");
     o.swap = on("swap");
     o.sprint = on("sprint") || this.stick.y > 0.93;
     o.slot = this.slot;

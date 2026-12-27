@@ -1,11 +1,12 @@
 import * as THREE from "three";
-import type { WeaponId } from "../sim/balance";
+import type { Tier, WeaponId } from "../sim/balance";
 import type { Sim } from "../sim/sim";
+import { ARSENAL_AIM, ARSENAL_HIP, TIER_GLOW } from "./arsenal";
 import { gunModel, type GunModel } from "./guns";
 import { softDot } from "./textures";
 
-const HIP: Record<WeaponId, [number, number, number]> = { warden: [0.13, -0.135, -0.4], harrier: [0.135, -0.15, -0.36], breaker: [0.135, -0.145, -0.34] };
-const AIM_Z: Record<WeaponId, number> = { warden: -0.4, harrier: -0.42, breaker: -0.42 };
+const HIP: Record<WeaponId, [number, number, number]> = { warden: [0.13, -0.135, -0.4], harrier: [0.135, -0.15, -0.36], breaker: [0.135, -0.145, -0.34], ...ARSENAL_HIP };
+const AIM_Z: Record<WeaponId, number> = { warden: -0.4, harrier: -0.42, breaker: -0.42, ...ARSENAL_AIM };
 
 /** First-person gun and gloved arms, drawn in their own scene so they never clip into walls. */
 export class Hands {
@@ -51,27 +52,27 @@ export class Hands {
     this.scene.add(this.rig, this.hemi, this.key);
   }
 
-  fire(recoil: number, upgraded: boolean): void {
+  fire(recoil: number, tier: Tier): void {
     this.kickVel += 1.1 + recoil * 0.45;
     this.slide = 1;
     const m = this.spark.material as THREE.SpriteMaterial;
     m.opacity = 1;
     m.rotation = Math.random() * 6;
-    m.color.setRGB(...(upgraded ? [1.6, 4, 5] : [5, 3, 1.4]) as [number, number, number]);
+    m.color.set(TIER_GLOW[tier]).multiplyScalar(5);
     this.spark.scale.setScalar(0.13 + recoil * 0.025 + Math.random() * 0.05);
     this.glint.intensity = 1.6;
   }
 
   update(dt: number, sim: Sim, dx: number, dy: number, light: { r: number; g: number; b: number }): void {
-    const g = sim.held, id = g.def.id, key = id + g.upgraded, p = sim.player;
+    const g = sim.held, id = g.def.id, key = id + g.tier, p = sim.player;
     let m = this.models.get(key);
-    if (!m) { m = gunModel(id, g.upgraded); this.models.set(key, m); this.rig.add(m.group); }
+    if (!m) { m = gunModel(id, g.tier); this.models.set(key, m); this.rig.add(m.group); }
     for (const x of this.models.values()) x.group.visible = x === m;
     this.model = m;
 
     this.kickVel += (-this.kick * 260 - this.kickVel * 24) * dt;
     this.kick += this.kickVel * dt;
-    this.slide = Math.max(0, this.slide - dt * (id === "breaker" ? 1.6 : 13));
+    this.slide = Math.max(0, this.slide - dt * (id === "breaker" || id === "longwatch" ? 1.6 : 13));
     const sp = this.spark.material as THREE.SpriteMaterial;
     sp.opacity = Math.max(0, sp.opacity - dt * 22);
     this.glint.intensity *= Math.exp(-dt * 26);
@@ -105,7 +106,7 @@ export class Hands {
     if (sim.action === "melee") { melee = hump; x -= hump * 0.1; z -= hump * 0.15; ry += hump * 1.05; rz -= hump * 0.45; y += hump * 0.035; }
     this.rig.position.set(x, y, z);
     this.rig.rotation.set(rx, ry, rz, "YXZ");
-    m.slide.position.z = this.slide * (id === "breaker" ? Math.sin(Math.min(1, this.slide) * Math.PI) * 0.085 : 0.034);
+    m.slide.position.z = this.slide * (id === "breaker" || id === "longwatch" ? Math.sin(Math.min(1, this.slide) * Math.PI) * 0.085 : 0.034);
     m.mag.position.set(0, -mag * 0.24, mag * 0.05);
     m.mag.visible = mag < 0.93;
     this.right.position.set(0.004, id === "warden" ? -0.062 : -0.05, id === "breaker" ? 0.1 : id === "warden" ? 0.038 : 0.078);

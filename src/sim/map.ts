@@ -1,4 +1,4 @@
-import type { PerkId, WeaponId } from "./balance";
+import type { PerkId, SupplyId, WeaponId } from "./balance";
 
 export type ZoneId = "generator" | "radio" | "boathouse";
 export type SolidKind =
@@ -18,6 +18,7 @@ export type StationDef = { x: number; z: number; nx: number; nz: number } & (
   | { type: "gun"; weapon: WeaponId; cost: number }
   | { type: "perk"; perk: PerkId }
   | { type: "bench" }
+  | { type: "supply"; supply: SupplyId }
 );
 export interface GameMap {
   solids: Solid[];
@@ -114,6 +115,13 @@ export function buildMap(): GameMap {
     { type: "perk", perk: "iron", x: 19.35, z: -3.8, nx: -1, nz: 0 },
     { type: "perk", perk: "hands", x: -7.35, z: -15.8, nx: 1, nz: 0 },
     { type: "bench", x: 17.4, z: -17.35, nx: 0, nz: 1 },
+    { type: "gun", weapon: "longwatch", cost: 1200, x: 0, z: 5.78, nx: 0, nz: -1 },
+    { type: "gun", weapon: "halyard", cost: 1500, x: 17.2, z: -5.78, nx: 0, nz: 1 },
+    { type: "gun", weapon: "capstan", cost: 2400, x: 5.6, z: -6.22, nx: 0, nz: -1 },
+    { type: "gun", weapon: "petrel", cost: 2600, x: -4.6, z: -17.78, nx: 0, nz: 1 },
+    { type: "gun", weapon: "stormglass", cost: 4500, x: 19.78, z: -8.6, nx: -1, nz: 0 },
+    { type: "supply", supply: "flask", x: 7.78, z: -0.7, nx: -1, nz: 0 },
+    { type: "supply", supply: "vest", x: 8.22, z: -2.6, nx: 1, nz: 0 },
   ];
   for (const s of stations) {
     if (s.type === "perk") box(s.x, s.z, 0.9, 0.9, 0, 2, "machine");
