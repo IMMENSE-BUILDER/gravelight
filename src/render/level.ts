@@ -202,10 +202,10 @@ export class Level {
 
     for (const s of this.map.solids)
       if (s.kind === "crate") {
-        const w = s.x1 - s.x0, h = s.y1, x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2;
-        m.box("wood", x, h / 2, z, w - 0.06, h - 0.04, w - 0.06, 1.1);
-        for (const y of [0.07, h - 0.07]) m.box("wood", x, y, z, w, 0.12, w, 0.9, 0.72);
-        for (const a of [-1, 1]) for (const c of [-1, 1]) m.box("wood", x + a * (w / 2 - 0.05), h / 2, z + c * (w / 2 - 0.05), 0.11, h, 0.11, 0.9, 0.72);
+        const w = s.x1 - s.x0, d = s.z1 - s.z0, h = s.y1 - s.y0, x = (s.x0 + s.x1) / 2, y = s.y0, z = (s.z0 + s.z1) / 2;
+        m.box("wood", x, y + h / 2, z, w - 0.06, h - 0.04, d - 0.06, 1.1);
+        for (const k of [0.07, h - 0.07]) m.box("wood", x, y + k, z, w, 0.12, d, 0.9, 0.72);
+        for (const a of [-1, 1]) for (const c of [-1, 1]) m.box("wood", x + a * (w / 2 - 0.05), y + h / 2, z + c * (d / 2 - 0.05), 0.11, h, 0.11, 0.9, 0.72);
       }
     for (const [x, z] of [[-7.2, -9], [-7.3, -8.2], [7.5, -17.4], [8.3, -17.5]]) {
       m.geo("iron", cyl(0.3, 0.9, 16), M(x, 0.45, z), 0.9, 2);
