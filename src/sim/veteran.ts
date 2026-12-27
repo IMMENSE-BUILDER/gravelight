@@ -194,8 +194,9 @@ export class Veteran {
       if (d < bd && clearLine(p.x, 1.62, p.z, z.x, 1.1 + z.y, z.z, solids)) { bd = d; target = z; }
     }
     const loose = awake.filter((z) => z.state !== "window" && z.state !== "vault");
-    if (this.tick % 12 === 0 || !this.errand) this.errand = loose.length < 4 && (this.tick % 12 === 0) ? this.stop() : this.errand;
-    const stop = loose.length < 4 ? this.errand : null;
+    const dry = sim.guns.every((g) => g.mag + g.reserve === 0), shop = loose.length < 4 || dry;
+    if (this.tick % 12 === 0 || !this.errand) this.errand = shop && (this.tick % 12 === 0) ? this.stop() : this.errand;
+    const stop = shop ? this.errand : null;
     if (stop) this.aim(stop.x, stop.z);
     const gap = loose.reduce((n, z) => Math.min(n, Math.hypot(z.x - p.x, z.z - p.z)), 99);
     this.ranFor = this.running ? this.ranFor + 1 : Math.max(0, this.ranFor - 1);
@@ -229,7 +230,7 @@ export class Veteran {
       out.ads = bd > 6;
       out.fire = Math.abs(turn) < 0.14 && (held.auto || this.tick % 11 < 4);
       out.melee = bd < 1.4 && this.tick % 40 < 2;
-      if (sim.held.mag === 0 && sim.held.reserve === 0 && sim.guns.length > 1) out.swap = this.tick % 40 < 2;
+      if (sim.held.mag === 0 && sim.held.reserve === 0 && !dry) out.swap = this.tick % 40 < 2;
       const crowd = loose.filter((z) => Math.hypot(z.x - target!.x, z.z - target!.z) < 2.2).length;
       out.throw = p.flasks > 0 && crowd >= 4 && bd > 3.5 && this.tick % 60 < 2;
     }
