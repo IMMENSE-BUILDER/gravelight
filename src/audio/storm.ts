@@ -31,7 +31,7 @@ export class Storm {
     g.gain.value = gain; p.pan.value = pan;
     for (const [r, d] of sway) this.lfo(r, d, b.frequency);
     this.lfo(sway[0][0] * 0.63, gain * swell * 0.6, g.gain);
-    n.connect(b).connect(g).connect(p).connect(this.s.bed);
+    n.connect(b).connect(g).connect(p).connect(this.s.weather);
     n.start(0, offset + (pan > 0 ? 1.3 : 0));
   }
 
@@ -47,7 +47,7 @@ export class Storm {
     }
     const s = c.createBufferSource(), g = c.createGain();
     s.buffer = b; s.loop = true; g.gain.value = 0.085;
-    s.connect(g).connect(this.s.bed);
+    s.connect(g).connect(this.s.weather);
     s.start();
   }
 

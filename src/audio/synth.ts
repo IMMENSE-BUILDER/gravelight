@@ -8,6 +8,8 @@ export class Synth {
   readonly music: GainNode;
   /** Storm and music sit here so loud sounds can push them back for a moment. */
   readonly bed: GainNode;
+  /** Wind, rain and sea. Follows the effects volume. */
+  readonly weather: GainNode;
   readonly noise: AudioBuffer;
   private readonly wet: ConvolverNode;
   private readonly drive: WaveShaperNode;
@@ -24,6 +26,8 @@ export class Synth {
     this.music = c.createGain();
     this.bed = c.createGain();
     this.sfx.connect(this.master);
+    this.weather = c.createGain();
+    this.weather.connect(this.bed);
     this.music.connect(this.bed);
     this.bed.connect(this.master);
     this.noise = c.createBuffer(1, rate * 3, rate);

@@ -51,6 +51,7 @@ export class Audio {
     const t = s.now;
     s.master.gain.setTargetAtTime(this.volume.master, t, 0.05);
     s.sfx.gain.setTargetAtTime(this.volume.sfx, t, 0.05);
+    s.weather.gain.setTargetAtTime(this.volume.sfx, t, 0.05);
     s.music.gain.setTargetAtTime(this.volume.music, t, 0.05);
   }
 
