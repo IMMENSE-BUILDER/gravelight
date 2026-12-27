@@ -84,7 +84,8 @@ export function readKeys(v: unknown): Keys {
 export function readPad(v: unknown): Pad {
   const d = defaultPad();
   if (!isObj(v)) return d;
-  const mine = ACTIONS.map((a) => v[a]);
+  // An action added after the player saved their buttons gets its default.
+  const mine = ACTIONS.map((a) => v[a] ?? d[a]);
   const ok = mine.every((b) => Number.isInteger(b) && (b as number) >= 0 && (b as number) < PAD_NAMES.length && b !== PAD_PAUSE) && new Set(mine).size === mine.length;
   return ok ? (Object.fromEntries(ACTIONS.map((a, i) => [a, mine[i]])) as Pad) : d;
 }

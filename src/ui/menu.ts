@@ -232,6 +232,7 @@ export class Menu {
       if (!this.capture) return;
       if (!("pad" in this.capture)) { if (b === 1) this.back(); return; }
       if (b === PAD_PAUSE) { this.back(); return; }
+      if (b >= PAD_NAMES.length) return;
       const { pad } = this.capture, other = bindPad(this.s.pad, pad, b);
       this.done(other && `${BIND_NAMES[other]} moved to ${PAD_NAMES[this.s.pad[other]]}.`);
     };
