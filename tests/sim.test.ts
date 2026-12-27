@@ -254,3 +254,15 @@ describe("cover", () => {
     expect(z.hp).toBe(z.maxHp);
   });
 });
+
+describe("recoil", () => {
+  it("lifts the aim while firing and settles afterwards", () => {
+    const s = quiet();
+    s.give("harrier");
+    run(s, 1);
+    run(s, 0.5, { fire: true });
+    expect(s.player.recoil).toBeGreaterThan(0.005);
+    run(s, 1);
+    expect(s.player.recoil).toBeLessThan(0.0001);
+  });
+});

@@ -65,8 +65,6 @@ export class View {
   private preset = PRESETS.medium;
   private scale = 1;
   private slow = 0;
-  /** Upward kick in radians. Added to the aim too, so shots land where the view points. */
-  recoil = 0;
   private shake = 0;
   private hurt = 0;
   private white = 0;
@@ -147,7 +145,7 @@ export class View {
     this.fx.clear();
     this.px = sim.player.x;
     this.pz = sim.player.z;
-    this.recoil = this.shake = this.hurt = this.white = this.death = 0;
+    this.shake = this.hurt = this.white = this.death = 0;
   }
 
   handle(e: SimEvent, sim: Sim): void {
@@ -156,7 +154,6 @@ export class View {
       case "shot": {
         const r = WEAPONS[e.weapon].recoil;
         this.hands.fire(r, e.upgraded);
-        this.recoil += r * 0.0085;
         this.shake = Math.min(1, this.shake + r * 0.06);
         this.fx.muzzle(this.hands.muzzle(this.camera), e.upgraded);
         break;
@@ -182,7 +179,6 @@ export class View {
 
   draw(dt: number, time: number, sim: Sim, alpha: number, yaw: number, pitch: number, playing: boolean): void {
     const p = sim.player, cam = this.camera;
-    this.recoil *= Math.exp(-dt * 11);
     this.shake = Math.max(0, this.shake - dt * 3.2);
     this.hurt = Math.max(0, this.hurt - dt * 1.5);
     this.white = Math.max(0, this.white - dt * 1.4);
@@ -193,7 +189,7 @@ export class View {
       const d = this.death * this.death;
       const bob = Math.abs(Math.cos(this.bobT)) * 0.03 * Math.min(1, p.moving / 4) * (1 - p.ads * 0.8) * this.shakeScale;
       cam.position.set(this.px + (p.x - this.px) * alpha, PLAYER.eye - bob - d * 1.25, this.pz + (p.z - this.pz) * alpha);
-      cam.rotation.set(pitch + this.recoil + Math.sin(time * 71) * s, yaw + Math.sin(time * 59) * s, Math.sin(time * 47) * s + d * 1.1, "YXZ");
+      cam.rotation.set(pitch + p.recoil + Math.sin(time * 71) * s, yaw + Math.sin(time * 59) * s, Math.sin(time * 47) * s + d * 1.1, "YXZ");
       const zoom = 1 + (sim.held.def.zoom - 1) * p.ads;
       const fov = this.fov / zoom + (p.sprinting ? 3 : 0);
       if (Math.abs(cam.fov - fov) > 0.02) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 14); cam.updateProjectionMatrix(); }

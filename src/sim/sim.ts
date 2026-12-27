@@ -102,6 +102,8 @@ export class Sim {
 
   player = {
     x: 0, z: 0, vx: 0, vz: 0, yaw: 0, pitch: 0,
+    /** Upward kick in radians, shared by the shots and the view. */
+    recoil: 0,
     hp: PLAYER.health as number, stamina: PLAYER.stamina as number,
     points: PLAYER.startPoints as number, earned: 0, kills: 0, heads: 0, shots: 0, hits: 0,
     sprinting: false, winded: false, ads: 0, dead: false, lastHurt: -99, perks: [] as PerkId[], windsUsed: 0, moving: 0,
@@ -280,6 +282,7 @@ export class Sim {
     const g = this.held, p = this.player;
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.bloom = Math.max(0, this.bloom - dt * 9);
+    p.recoil *= Math.exp(-dt * 11);
     if (this.action !== "ready") {
       this.actionT += dt;
       if (this.action === "melee" && !this.meleeDone && this.actionT >= MELEE.hitAt) {
@@ -345,7 +348,7 @@ export class Sim {
     const best = new Map<Zombie, { damage: number; head: boolean; dx: number; dz: number }>();
     for (let i = 0; i < d.pellets; i++) {
       const r = spread * Math.sqrt(this.rng.next()), a = this.rng.range(0, Math.PI * 2);
-      const yaw = p.yaw + Math.cos(a) * r, pitch = p.pitch + Math.sin(a) * r;
+      const yaw = p.yaw + Math.cos(a) * r, pitch = p.pitch + p.recoil + Math.sin(a) * r;
       const c = Math.cos(pitch);
       const dx = -Math.sin(yaw) * c, dy = Math.sin(pitch), dz = -Math.cos(yaw) * c;
       const wall = rayWorld(p.x, PLAYER.eye, p.z, dx, dy, dz, 80, this.map.solids);
@@ -369,6 +372,7 @@ export class Sim {
     if (hit) p.hits++;
     for (const [z, h] of best) this.damage(z, h.damage, h.head, "gun", h.dx, h.dz);
     this.bloom = Math.min(3, this.bloom + d.recoil * 0.4);
+    p.recoil += d.recoil * 0.0085;
   }
 
   private rayZombie(z: Zombie, dx: number, dy: number, dz: number): { t: number; head: boolean } {
