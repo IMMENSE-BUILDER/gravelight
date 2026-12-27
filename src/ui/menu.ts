@@ -1,4 +1,4 @@
-import { ACTIONS, bindable, bindKey, bindPad, BIND_NAMES, defaultKeys, defaultPad, keyName, PAD_NAMES, PAD_PAUSE, type Action, type KeyBind } from "../input/bindings";
+import { ACTIONS, bindable, bindKey, bindPad, BIND_NAMES, defaultKeys, defaultPad, fits, keyName, PAD_NAMES, PAD_PAUSE, type Action, type KeyBind } from "../input/bindings";
 import type { Input, NavEvent } from "../input/input";
 import { ACHIEVEMENTS, closest, COLOURS, isUnlocked, RETICLES, unlockedBy, type Achievement, type Reward } from "../progress/achievements";
 import { dailyStreak, type HistoryEntry, type Outcome } from "../progress/profile";
@@ -239,6 +239,7 @@ export class Menu {
   }
   private bound(code: string): void {
     if (!this.capture || !("bind" in this.capture)) return;
+    if (!fits(this.capture.bind, code)) { this.done(`The wheel cannot be held down, so it does not work for ${BIND_NAMES[this.capture.bind]}.`); return; }
     const lost = bindKey(this.s.keys, this.capture.bind, this.capture.at, code);
     this.done(lost && `${esc(keyName(code))} was used for ${BIND_NAMES[lost]}. ${this.s.keys[lost].length ? "That action still has another key." : "That action has no key now."}`);
   }

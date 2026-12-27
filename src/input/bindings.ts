@@ -21,6 +21,9 @@ export const PAD_NAMES = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "M
 /** Always pauses, so it cannot be bound to anything else. */
 export const PAD_PAUSE = 9;
 const RESERVED = /^(Escape|F\d+|Meta.*|OS.*|ContextMenu|)$/;
+/** The wheel cannot be held, so it only fits actions that happen once per press. */
+const HELD: readonly KeyBind[] = ["forward", "back", "left", "right", "sprint", "ads", "use"];
+export const fits = (bind: KeyBind, code: string): boolean => code !== "Wheel" || !HELD.includes(bind);
 export const bindable = (code: string): boolean => !RESERVED.test(code);
 
 const NAMES: Record<string, string> = {
@@ -66,7 +69,7 @@ export function readKeys(v: unknown): Keys {
   const d = defaultKeys(), used = new Set<string>();
   if (!isObj(v)) return d;
   for (const k of Object.keys(d) as KeyBind[]) {
-    const mine = Array.isArray(v[k]) ? list(v[k]).filter((c): c is string => typeof c === "string" && bindable(c)).slice(0, 2) : d[k];
+    const mine = Array.isArray(v[k]) ? list(v[k]).filter((c): c is string => typeof c === "string" && bindable(c) && fits(k, c)).slice(0, 2) : d[k];
     d[k] = mine.filter((c) => !used.has(c) && used.add(c));
   }
   return d;

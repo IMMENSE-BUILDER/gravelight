@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aimTarget } from "../src/input/assist";
-import { bindable, bindKey, bindPad, defaultKeys, defaultPad, readKeys, readPad } from "../src/input/bindings";
+import { bindable, bindKey, bindPad, defaultKeys, defaultPad, fits, readKeys, readPad } from "../src/input/bindings";
 import { Sim } from "../src/sim/sim";
 
 describe("bindings", () => {
@@ -9,6 +9,10 @@ describe("bindings", () => {
     expect(bindKey(k, "melee", 0, "KeyR")).toBe("reload");
     expect(k.melee).toEqual(["KeyR", "Mouse1"]);
     expect(k.reload).toEqual([]);
+  });
+  it("keep the wheel off actions that must be held", () => {
+    expect(["use", "ads", "forward"].map((b) => fits(b as "use", "Wheel"))).toEqual([false, false, false]);
+    expect(fits("swap", "Wheel")).toBe(true);
   });
   it("swap controller buttons, so no action is lost", () => {
     const p = defaultPad();
