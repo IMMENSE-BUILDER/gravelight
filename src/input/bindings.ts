@@ -45,10 +45,17 @@ export function keyName(code: string): string {
 
 /** Gives a key to one action. Another action that used it loses it and is returned. */
 export function bindKey(keys: Keys, bind: KeyBind, at: number, code: string): KeyBind | null {
+  const own = keys[bind].indexOf(code);
+  if (own >= 0) {
+    const swapped = [...keys[bind]];
+    if (at < swapped.length) [swapped[own], swapped[at]] = [swapped[at], swapped[own]];
+    keys[bind] = swapped;
+    return null;
+  }
   let lost: KeyBind | null = null;
   for (const k of Object.keys(keys) as KeyBind[]) {
     if (!keys[k].includes(code)) continue;
-    if (k !== bind) lost = k;
+    lost = k;
     keys[k] = keys[k].filter((c) => c !== code);
   }
   const l = [...keys[bind]];

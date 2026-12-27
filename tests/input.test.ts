@@ -10,6 +10,13 @@ describe("bindings", () => {
     expect(k.melee).toEqual(["KeyR", "Mouse1"]);
     expect(k.reload).toEqual([]);
   });
+  it("keep both keys of an action when one is entered again", () => {
+    const k = defaultKeys();
+    bindKey(k, "use", 0, "KeyE");
+    expect(k.use).toEqual(["KeyE", "KeyF"]);
+    bindKey(k, "use", 0, "KeyF");
+    expect(k.use).toEqual(["KeyF", "KeyE"]);
+  });
   it("keep the wheel off actions that must be held", () => {
     expect(["use", "ads", "forward"].map((b) => fits(b as "use", "Wheel"))).toEqual([false, false, false]);
     expect(fits("swap", "Wheel")).toBe(true);
