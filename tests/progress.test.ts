@@ -55,6 +55,13 @@ describe("session", () => {
     expect(a.saved("standard")?.tide).toBe(1);
     expect(a.saved("daily")?.setup.date).toBe("2026-12-27");
   });
+  it("scores the tide just cleared when a saved daily run is replaced", () => {
+    const { store } = memory(), a = new Session(store), s = a.startDaily("2026-12-27");
+    playToCalm(s, a, 1);
+    const earned = (a.resume("daily") as Sim).player.earned;
+    a.startDaily("2026-12-27");
+    expect(a.profile.daily["2026-12-27"].score).toBe(earned + 500);
+  });
   it("drops a damaged save and says so once it is asked for", () => {
     const { store, m } = memory({ "gravelight.run.standard": { v: 1, sections: "?" } });
     const a = new Session(store);

@@ -97,4 +97,4 @@ export function dailyFor(date: string): { seed: number; setup: RunSetup } {
   return { seed: h >>> 0, setup: { kind: "daily", difficulty: "standard", kit: "keeper", mods, date } };
 }
 
-export const runScore = (earned: number, tide: number, escaped = false): number => earned + Math.max(0, tide - 1) * 500 + (escaped ? 10_000 : 0);
+export const runScore = (earned: number, finishedTides: number, escaped = false): number => earned + finishedTides * 500 + (escaped ? 10_000 : 0);

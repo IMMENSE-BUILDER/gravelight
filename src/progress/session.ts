@@ -15,6 +15,8 @@ export interface RunResult {
 const PROFILE = "gravelight.profile.v1", OLD_BEST = "gravelight.best.v1";
 const slot = (k: Kind) => `gravelight.run.${k}`;
 
+const finishedTides = (s: Sim): number => Math.max(0, s.tide - (s.rest > 0 ? 0 : 1));
+
 /** Owns the current run and everything kept on this device: the profile, saved runs and achievements. */
 export class Session {
   readonly profile: Profile;
@@ -120,7 +122,7 @@ export class Session {
     const p = sim.player, r = this.tracker.run;
     t.time += sim.time; t.kills += p.kills; t.heads += p.heads; t.shots += p.shots; t.hits += p.hits; t.points += p.earned;
     t.boards += r.boards; t.doors += r.doors; t.perks += r.perks; t.upgrades += r.upgrades;
-    t.tides += Math.max(0, sim.tide - (sim.rest > 0 ? 0 : 1));
+    t.tides += finishedTides(sim);
     for (const [k, n] of Object.entries(r.by)) by[k] = (by[k] ?? 0) + n;
   }
 
@@ -146,7 +148,7 @@ export class Session {
     this.addTo(profile.totals, profile.by, sim);
     profile.totals.runs++;
     if (outcome === "escaped") profile.totals.escapes++;
-    const base = { tide: sim.tide, kills: p.kills, points: p.earned }, score = runScore(p.earned, sim.tide, outcome === "escaped");
+    const base = { tide: sim.tide, kills: p.kills, points: p.earned }, score = runScore(p.earned, finishedTides(sim), outcome === "escaped");
     const daily = setup.kind === "daily";
     const previous = daily ? (profile.daily[setup.date]?.score ?? 0) : profile.best[setup.difficulty].tide;
     const record = daily ? recordDaily(profile, setup.date, score, sim.tide) : recordBest(profile, setup.difficulty, base);
