@@ -2,7 +2,7 @@ import { rayWorld } from "../sim/collide";
 import type { Sim, SimEvent, Zombie } from "../sim/sim";
 import { Score } from "./score";
 import { Storm } from "./storm";
-import { Synth } from "./synth";
+import { Synth, type Burst, type Tone } from "./synth";
 import { growl, type Mood } from "./voice";
 
 /** What makes one gun sound different from another. */
@@ -57,6 +57,15 @@ export class Audio {
   suspend(on: boolean): void {
     const c = this.s?.ctx;
     if (c && "close" in c) void (on ? (c as AudioContext).suspend() : (c as AudioContext).resume());
+  }
+
+  // Entry points for sounds kept in other files. Call them only after `start`.
+  out(pan = 0, gain = 1): AudioNode { return this.s!.out(pan, gain); }
+  burst(to: AudioNode, b: Burst): void { this.s!.burst(to, b); }
+  tone(to: AudioNode, o: Tone): void { this.s!.tone(to, o); }
+  place(sim: Sim, x: number, z: number): { pan: number; gain: number } {
+    const p = sim.player, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+    return { pan: ((dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)) / Math.max(1, d)) * 0.8, gain: 1 / (1 + d * d * 0.05) };
   }
 
   /** A spatial output at a point in the world, dulled when a wall is in the way. */
