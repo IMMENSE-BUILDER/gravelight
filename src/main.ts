@@ -119,6 +119,7 @@ async function boot(): Promise<void> {
   await new Promise((r) => setTimeout(r, 30));
   view = new View($("game"), sim);
   view.crew.onStep = (x, z) => audio.zombieStep(sim, x, z);
+  view.fx.onCase = (x, z, big) => audio.casing(sim, x, z, big);
   view.level.onThunder = (d) => audio.thunder(d);
   input = new Input(view.gl.domElement);
   input.onPause = pause;
