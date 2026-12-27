@@ -62,6 +62,14 @@ describe("session", () => {
     expect(a.lostSave).toBe(true);
     expect(m.has("gravelight.run.standard")).toBe(false);
   });
+  it("keeps what another tab stored", () => {
+    const { store } = memory(), old = new Session(store), other = new Session(store);
+    playToCalm(other.start("standard", "keeper", 7), other, 1);
+    old.sync("gravelight.profile.v1");
+    old.startDaily("2026-12-27");
+    old.persist();
+    expect(new Session(store).profile.earned).toHaveProperty("first");
+  });
   it("does not start with a locked kit", () => {
     const a = new Session(memory().store);
     a.start("standard", "breacher", 1);

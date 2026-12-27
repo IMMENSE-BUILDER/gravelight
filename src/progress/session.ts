@@ -32,6 +32,9 @@ export class Session {
     this.check(null);
   }
 
+  /** Takes in what another tab stored, so saving here does not undo it. */
+  sync(key: string | null): void { if (key === PROFILE) Object.assign(this.profile, readProfile(this.store.get(PROFILE))); }
+
   persist(): void { this.blocked = !this.store.set(PROFILE, this.profile); }
 
   start(difficulty: DifficultyId, kit: KitId, seed: number): Sim {

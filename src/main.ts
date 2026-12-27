@@ -219,6 +219,7 @@ async function boot(): Promise<void> {
     if (document.hidden) pause();
     audio.suspend(document.hidden);
   });
+  addEventListener("storage", (e) => session.sync(e.key));
   addEventListener("pagehide", () => session.save(sim));
   apply(settings);
   await view.gl.compileAsync(view.scene, view.camera);
