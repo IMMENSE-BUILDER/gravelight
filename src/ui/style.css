@@ -7,6 +7,7 @@ html, body { height: 100%; background: var(--bg); color: var(--ink); font-family
 #hud { pointer-events: none; display: none; font-size: calc(20px * var(--hud)); text-shadow: 0 1px 3px #000c; font-variant-numeric: tabular-nums; --m: calc(1.3em + env(safe-area-inset-left, 0px)); }
 #hud.on { display: block; }
 #hud > div { position: absolute; }
+#hud.won > :not(#banner) { visibility: hidden; }
 #cross { left: 50%; top: 50%; }
 #cross i { position: absolute; background: #f3efe4; box-shadow: 0 0 2px #000; }
 #cross i:nth-child(-n+2) { width: 9px; height: 2px; top: -1px; }
@@ -21,6 +22,11 @@ html, body { height: 100%; background: var(--bg); color: var(--ink); font-family
 #tide small { font-size: .95em; color: var(--sea); padding-bottom: .2em; }
 #tide b { font-size: 2.9em; font-weight: 700; line-height: .8; }
 #tide span { grid-column: 1 / -1; color: var(--dim); margin-top: .55em; }
+#goal { left: var(--m); top: 6.6em; max-width: 15.5em; display: grid; gap: .2em; line-height: 1.15; }
+#goal b { font-weight: 700; color: var(--brass); font-size: 1.08em; } #goal > span { color: var(--ink); }
+#goal em { font-style: normal; color: var(--sea); display: flex; align-items: center; gap: .45em; } #goal [hidden] { display: none; }
+#goal s { width: .62em; height: .8em; background: var(--sea); clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); }
+#goal i, #prompt .bar { display: block; height: 6px; border-radius: 3px; background: #ffffff2e; overflow: hidden; } #goal u, #prompt .bar u { display: block; height: 100%; background: var(--brass); } #prompt .bar { width: 11em; margin: .5em auto 0; }
 #banner { left: 0; right: 0; top: 17%; text-align: center; opacity: 0; transition: opacity .5s; }
 #banner.on { opacity: 1; transition-duration: .12s; }
 #banner b { display: block; font-size: 3em; font-weight: 700; line-height: 1; }
@@ -42,6 +48,7 @@ html, body { height: 100%; background: var(--bg); color: var(--ink); font-family
 #menu { display: none; padding: max(24px, env(safe-area-inset-top)) max(7vw, 24px); overflow: auto; background: linear-gradient(90deg, #070b10f2, #070b10b8 42%, #070b1000 78%); }
 #menu.on { display: flex; flex-direction: column; justify-content: safe center; align-items: flex-start; gap: 22px; }
 #menu.loading { background: var(--bg); }
+#menu.won { background: linear-gradient(90deg, #070b10e6, #070b1080 50%, #070b1000 85%); }
 #menu.pause, #menu.settings, #menu.controls, #menu.over { background: #070b10d6; }
 #menu h1 { font-size: clamp(60px, 11vw, 148px); font-weight: 700; line-height: .82; letter-spacing: -.015em; }
 #menu h2 { font-size: clamp(40px, 6vw, 72px); font-weight: 700; line-height: .95; }
@@ -66,8 +73,8 @@ html, body { height: 100%; background: var(--bg); color: var(--ink); font-family
 #touch button.down { background: #e8b45899; }
 #touch [data-a=fire] { right: 28px; bottom: 82px; width: 88px; height: 88px; font-size: 20px; border-color: var(--brass); } #touch [data-a=ads] { right: 128px; bottom: 66px; } #touch [data-a=reload] { right: 118px; bottom: 138px; } #touch [data-a=use] { right: 48px; bottom: 182px; } #touch [data-a=melee] { right: 200px; bottom: 100px; } #touch [data-a=swap] { right: 190px; bottom: 24px; } #touch [data-a=pause] { right: 20px; top: 14px; height: 44px; width: 74px; border-radius: 10px; }
 @media (pointer: coarse), (max-height: 480px) {
-  #hud { font-size: calc(16px * var(--hud)); } #bank { left: 200px; } #gun { right: 50%; transform: translateX(50%); } #timers { right: 110px; }
+  #hud { font-size: calc(16px * var(--hud)); } #bank { left: 200px; } #gun { right: 50%; transform: translateX(50%); } #timers { right: 110px; } #goal { font-size: .95em; }
   #menu.on { gap: 12px; } #menu h1 { font-size: clamp(44px, 9vw, 90px); } #menu h2 { font-size: 34px; } #menu button { font-size: 20px; min-height: 44px; } #menu.on.settings, #menu.on.controls { justify-content: flex-start; }
 }
-@media (orientation: portrait) and (pointer: coarse) { #bank { left: 16px; bottom: auto; top: 96px; } #gun { bottom: 250px; } }
+@media (orientation: portrait) and (pointer: coarse) { #bank { left: 16px; bottom: auto; top: 96px; } #gun { bottom: 250px; } #goal { top: 190px; } }
 @media (prefers-reduced-motion: reduce) { #banner { transition: none; } }

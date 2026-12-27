@@ -5,6 +5,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { PLAYER, WEAPONS } from "../sim/balance";
+import { groundAt } from "../sim/map";
 import type { Sim, SimEvent } from "../sim/sim";
 import { Crew } from "./crew";
 import { DROP_COLOR, Fx } from "./fx";
@@ -161,17 +162,17 @@ export class View {
       case "blood": this.fx.blood(e.x, e.y, e.z, e.head); break;
       case "impact": this.fx.impact(e.x, e.y, e.z, this.camera.position); break;
       case "kill":
-        this.fx.pool(e.zombie.x, e.zombie.z);
-        if (e.zombie.headless) for (let i = 0; i < 3; i++) this.fx.blood(e.zombie.x, 1.55, e.zombie.z, true);
+        this.fx.pool(e.zombie.x, e.zombie.z, e.zombie.y);
+        if (e.zombie.headless) for (let i = 0; i < 3; i++) this.fx.blood(e.zombie.x, e.zombie.y + 1.55, e.zombie.z, true);
         break;
       case "hurt": this.hurt = 1; this.shake = 1; break;
       case "board": this.level.board(e.window, sim.barriers[e.window].boards); break;
       case "door": this.level.openDoor(e.id); this.shake = Math.min(1, this.shake + 0.3); break;
       case "drop":
-        this.fx.burst(p.x, 1.1, p.z, DROP_COLOR[e.drop]);
+        this.fx.burst(p.x, p.y + 1.1, p.z, DROP_COLOR[e.drop]);
         if (e.drop === "flare") { this.white = 0.85; this.shake = 1; }
         break;
-      case "revive": this.white = 0.7; this.fx.burst(p.x, 0.8, p.z, PERK_COLOR.wind, 90); break;
+      case "revive": this.white = 0.7; this.fx.burst(p.x, p.y + 0.8, p.z, PERK_COLOR.wind, 90); break;
       case "perk": this.fx.burst(p.x - Math.sin(p.yaw), 1.3, p.z - Math.cos(p.yaw), PERK_COLOR[e.perk]); break;
       case "upgrade": this.fx.burst(p.x - Math.sin(p.yaw), 1.1, p.z - Math.cos(p.yaw), 0x55f0ff, 70); break;
     }
@@ -188,11 +189,16 @@ export class View {
       if (p.dead) this.death = Math.min(1, this.death + dt * 1.1);
       const d = this.death * this.death;
       const bob = Math.abs(Math.cos(this.bobT)) * 0.03 * Math.min(1, p.moving / 4) * (1 - p.ads * 0.8) * this.shakeScale;
-      cam.position.set(this.px + (p.x - this.px) * alpha, PLAYER.eye - bob - d * 1.25, this.pz + (p.z - this.pz) * alpha);
+      const x = this.px + (p.x - this.px) * alpha, z = this.pz + (p.z - this.pz) * alpha;
+      cam.position.set(x, groundAt(sim.map, x, z) + PLAYER.eye - bob - d * 1.25, z);
       cam.rotation.set(pitch + p.recoil + Math.sin(time * 71) * s, yaw + Math.sin(time * 59) * s, Math.sin(time * 47) * s + d * 1.1, "YXZ");
       const zoom = 1 + (sim.held.def.zoom - 1) * p.ads;
       const fov = this.fov / zoom + (p.sprinting ? 3 : 0);
       if (Math.abs(cam.fov - fov) > 0.02) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 14); cam.updateProjectionMatrix(); }
+      if (sim.escaped) {
+        this.level.works.ride(cam.position);
+        cam.lookAt(30, 3, -18);
+      }
     } else {
       this.menuT += dt;
       cam.position.set(-6.6, 1.75, 4.6);
@@ -200,15 +206,15 @@ export class View {
       if (cam.fov !== 62) { cam.fov = 62; cam.updateProjectionMatrix(); }
     }
     cam.updateMatrixWorld();
-    this.level.baker.sample(p.x, 1.5, p.z, null, this.light);
+    this.level.baker.sample(p.x, p.y + 1.5, p.z, null, this.light);
     this.fill.position.copy(cam.position);
     this.level.update(dt, time, sim);
     this.sky.intensity = 0.05 + this.level.flash * 0.9;
     this.crew.update(dt, sim.zombies, alpha, sim.furyT > 0);
-    for (const z of sim.zombies) if (z.state === "rise" && Math.random() < dt * 14) this.fx.dirt(z.x, z.z);
-    this.fx.syncDrops(sim.drops, time);
+    for (const z of sim.zombies) if (z.state === "rise" && Math.random() < dt * 14) this.fx.dirt(z.x, z.z, z.y);
+    this.fx.syncDrops(sim.drops, time, (x, z) => groundAt(sim.map, x, z));
     this.fx.update(dt, this.gl.domElement.height * 0.75);
-    this.hands.scene.visible = playing && !p.dead;
+    this.hands.scene.visible = playing && !p.dead && !sim.escaped;
     this.hands.update(dt, sim, yaw - this.lastYaw, pitch - this.lastPitch, this.light);
     this.lastYaw = yaw;
     this.lastPitch = pitch;

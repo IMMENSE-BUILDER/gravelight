@@ -125,3 +125,30 @@ export function sprinterShare(tide: number): number {
 export function runnerShare(tide: number): number {
   return Math.min(0.9, Math.max(0, (tide - 2) * 0.16));
 }
+
+export const OBJECTIVE = {
+  fitTime: 1.2,
+  winchTime: 35,
+  winchRadius: 6.5,
+  callTime: 3.5,
+  lightTime: 1.4,
+  /** Seconds a landing beacon burns before the wind puts it out. */
+  beaconBurn: 90,
+  holdTime: 35,
+  boardTime: 1.5,
+  sailTime: 60,
+  /** Extra drowned drawn in while the winch turns or the cutter docks. */
+  surge: 16,
+  surgeSpawn: 0.75,
+  supplyPoints: 2500,
+  /** Tides before the cutter can cross again after it sails without you. */
+  returnTides: 3,
+} as const;
+
+export const TRAP = {
+  shock: { on: 14, off: 40, every: 0.5, damage: 900, player: 25 },
+  steam: { on: 20, off: 35, every: 0.5, damage: 110, player: 10 },
+} as const;
+
+/** Drowned this far away by foot hurry, so a wide map never leaves a tide waiting on a straggler. */
+export const STRAGGLER = { distance: 26, speed: 3.8 } as const;

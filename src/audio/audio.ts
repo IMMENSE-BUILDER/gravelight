@@ -1,3 +1,4 @@
+import type { Beat } from "../sim/objectives";
 import type { Sim, SimEvent } from "../sim/sim";
 
 interface Burst { type?: BiquadFilterType; f: number; to?: number; q?: number; gain: number; len: number; attack?: number; delay?: number }
@@ -227,6 +228,12 @@ export class Audio {
         break;
       }
       case "door": this.burst(to, { type: "lowpass", f: 300, gain: 0.5, len: 1.3, attack: 0.1 }); this.tone(to, { f: 74, to: 110, wave: "sawtooth", gain: 0.1, len: 1.2, attack: 0.1 }); this.burst(to, { f: 500, gain: 0.7, len: 0.2, delay: 1.25 }); break;
+      case "objective": this.cue(e.beat, to); break;
+      case "trap":
+        this.burst(to, { f: e.on ? 700 : 1600, to: e.on ? 2600 : 200, q: 1.4, gain: 0.4, len: 0.35 });
+        if (e.on) for (let i = 0; i < 14; i++) this.burst(to, { type: "highpass", f: 2400 + Math.random() * 2600, gain: 0.12, len: 0.12 + Math.random() * 0.2, delay: 0.2 + i * 0.4 });
+        break;
+      case "escaped": for (const [i, f] of [196, 247, 294, 392, 494].entries()) this.tone(to, { f, wave: "triangle", gain: 0.16, len: 4, attack: 0.5, delay: i * 0.4 }); break;
       case "buy": for (const [i, f] of [523, 784].entries()) this.tone(to, { f, wave: "triangle", gain: 0.16, len: 0.18, delay: i * 0.07 }); break;
       case "denied": this.tone(to, { f: 160, to: 120, wave: "square", gain: 0.09, len: 0.18 }); break;
       case "perk": for (const [i, f] of [196, 294, 392, 587].entries()) this.tone(to, { f, wave: "triangle", gain: 0.2, len: 0.7, delay: 0.1 + i * 0.09 }); break;
@@ -236,6 +243,21 @@ export class Audio {
       case "tide": this.horn(e.tide); break;
       case "ebb": for (const [i, f] of [220, 277, 330].entries()) this.tone(to, { f, wave: "triangle", gain: 0.13, len: 2.4, attack: 0.3, delay: i * 0.22 }); break;
       case "death": this.tone(to, { f: 110, to: 30, wave: "sawtooth", gain: 0.3, len: 2.6 }); this.burst(to, { type: "lowpass", f: 400, to: 60, gain: 0.8, len: 2.2 }); break;
+    }
+  }
+
+  private cue(beat: Beat, to: AudioNode): void {
+    const chime = (notes: number[], len: number, gap: number) => { for (const [i, f] of notes.entries()) this.tone(to, { f, wave: "triangle", gain: 0.17, len, delay: i * gap }); };
+    switch (beat) {
+      case "fuse": chime([880, 1175], 0.3, 0.08); break;
+      case "power": this.tone(to, { f: 38, to: 98, wave: "sawtooth", gain: 0.2, len: 2.4, attack: 0.8 }); this.burst(to, { f: 900, gain: 0.7, len: 0.2 }); chime([294, 440, 587], 1.2, 0.2); break;
+      case "winch": this.tone(to, { f: 60, to: 92, wave: "sawtooth", gain: 0.14, len: 3, attack: 0.4 }); for (let i = 0; i < 12; i++) this.burst(to, { f: 1300, q: 3, gain: 0.25, len: 0.05, delay: i * 0.22 }); break;
+      case "call": this.burst(to, { f: 1800, q: 0.6, gain: 0.25, len: 1.6, attack: 0.1 }); for (const [i, l] of [0.08, 0.08, 0.26, 0.08, 0.26].entries()) this.tone(to, { f: 760, gain: 0.14, len: l, delay: 0.3 + i * 0.26 }); break;
+      case "beacon": this.burst(to, { f: 400, to: 1500, q: 0.5, gain: 0.6, len: 0.7, attack: 0.12 }); break;
+      case "gust": this.burst(to, { f: 900, to: 180, q: 0.6, gain: 0.5, len: 1.1, attack: 0.3 }); break;
+      case "aerial": chime([392, 494, 659], 1, 0.12); break;
+      case "inbound": case "docked": case "sail":
+        for (const d of beat === "docked" ? [0, 0.9] : [0]) for (const f of [147, 185]) this.tone(to, { f, wave: "sawtooth", gain: 0.09, len: beat === "docked" ? 0.8 : 2, attack: 0.12, delay: d });
     }
   }
 

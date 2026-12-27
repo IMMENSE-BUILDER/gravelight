@@ -1,11 +1,14 @@
 import * as THREE from "three";
 import { PERKS, type PerkId } from "../sim/balance";
-import { DOOR_H, DOOR_W, SILL, WALL_H, WALL_T, WINDOW_TOP, WINDOW_W, type GameMap } from "../sim/map";
+import { DOOR_H, DOOR_W, SILL, WALL_H, WALL_T, WINDOW_TOP, WINDOW_W, within, type GameMap } from "../sim/map";
 import type { Sim } from "../sim/sim";
 import { Baker, useBake, type BakeLight } from "./bake";
+import { fuse } from "./fuse";
+import { buildGrounds, POSTS, terrainHeight } from "./grounds";
 import { gunModel } from "./guns";
 import { Mesher } from "./mesher";
 import { decal, softDot, type Surface, type SurfaceName } from "./textures";
+import { Works } from "./works";
 
 export const PERK_COLOR: Record<PerkId, number> = { iron: 0xff4a3a, hands: 0x4fd6ff, legs: 0xffc23a, wind: 0x7dffb0 };
 
@@ -20,6 +23,8 @@ const LAMPS: Lamp[] = [
   { x: -4.6, y: 2.95, z: -13.4, color: 0xff9a4a, power: 2.2, range: 10 },
   { x: 5.6, y: 2.95, z: -8.6, color: 0xffa050, power: 1.9, range: 9 },
   { x: 17.4, y: 2.6, z: -16.6, color: 0xffd09a, power: 2, range: 7 },
+  { x: 11, y: 2.95, z: 9.4, color: 0xffb060, power: 2.2, range: 9 },
+  { x: 17, y: 2.95, z: 13.2, color: 0xffb060, power: 2.2, range: 10 },
 ];
 const GLOWS: Lamp[] = [
   { x: 0, y: 1.3, z: 1, color: 0xff5a2a, power: 0.9, range: 4.5 },
@@ -30,8 +35,9 @@ const GLOWS: Lamp[] = [
 export class Level {
   readonly group = new THREE.Group();
   readonly baker: Baker;
-  readonly beam = new THREE.SpotLight(0xd8ecff, 0, 95, 0.13, 0.55, 0.6);
+  readonly beam = new THREE.SpotLight(0xd8ecff, 0, 140, 0.13, 0.55, 0.6);
   readonly outside = new THREE.Group();
+  readonly works: Works;
   private readonly boards: Board[][] = [];
   private readonly doors = new Map<string, { mesh: THREE.Object3D; t: number; open: boolean; axis: "x" | "z" }>();
   private readonly beamPivot = new THREE.Group();
@@ -45,16 +51,16 @@ export class Level {
   onThunder: (delay: number) => void = () => {};
 
   constructor(private readonly map: GameMap, surfaces: Record<SurfaceName, Surface>) {
-    const b = map.bounds;
-    const inside = (x: number, y: number, z: number) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y < WALL_H;
+    const roofed = map.areas.filter((a) => a.roof);
+    const inside = (x: number, y: number, z: number) => y < WALL_H && roofed.some((a) => within(a, x, z));
     const light = (l: Lamp): BakeLight => {
       const c = new THREE.Color(l.color).multiplyScalar(l.power);
       return { x: l.x, y: l.y - 0.12, z: l.z, r: c.r, g: c.g, b: c.b, range: l.range };
     };
-    const lights = [...LAMPS, ...GLOWS].map(light);
+    const lights = [...LAMPS, ...GLOWS, ...POSTS.map((p) => ({ ...p, y: p.h }))].map(light);
     for (const w of map.windows)
-      lights.push({
-        x: w.x + w.nx * 1.6, y: 2.5, z: w.z + w.nz * 1.6, r: 0.55, g: 0.8, b: 1.25, range: 9,
+      if (inside(w.x - w.nx * 0.5, 1, w.z - w.nz * 0.5)) lights.push({
+        x: w.x + w.nx * 1.6, y: w.y + 2.5, z: w.z + w.nz * 1.6, r: 0.55, g: 0.8, b: 1.25, range: 9,
         dir: [-w.nx * 0.88, -0.47, -w.nz * 0.88], cone: 0.55,
       });
     for (const s of map.stations)
@@ -69,20 +75,24 @@ export class Level {
     for (const [k, s] of Object.entries(surfaces) as [SurfaceName, Surface][])
       mats[k] = useBake(new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, roughness: s.roughness, metalness: s.metalness, vertexColors: true }));
 
-    const m = new Mesher();
+    const m = new Mesher(), rock = new Mesher(), grounds = { quarters: new Mesher(), yard: new Mesher(), deck: new Mesher(), jetty: new Mesher() };
     this.shell(m);
     this.props(m);
-    this.terrain(m);
-    for (const mesh of m.build(mats, this.baker)) {
-      mesh.receiveShadow = true;
-      mesh.castShadow = mesh.name !== "rock";
-      this.group.add(mesh);
-    }
+    this.terrain(rock);
+    buildGrounds(map, grounds);
+    for (const part of [m, rock, ...Object.values(grounds)])
+      for (const mesh of part.build(mats, this.baker)) {
+        mesh.receiveShadow = true;
+        mesh.castShadow = mesh.name !== "rock";
+        this.group.add(mesh);
+      }
 
     this.windowBoards(mats.wood);
     this.doorPanels(mats.iron);
     this.stations(mats);
     this.lamps();
+    this.works = new Works(map, mats, { baked: this.baked.bind(this), halo: this.halo.bind(this) });
+    this.group.add(this.works.group);
     this.dials = this.radioDials();
     this.lighthouse();
     this.sea = this.makeSea();
@@ -92,10 +102,13 @@ export class Level {
   }
 
   private shell(m: Mesher): void {
-    const { x0, x1, z0, z1 } = this.map.bounds;
-    m.quad("floor", [x0, 0, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1], 2.4, 1, 0.45);
-    m.quad("roof", [x0, WALL_H, z0], [x1 - x0, 0, 0], [0, 0, z1 - z0], 3.2, 0.9, 0.6);
-    m.box("rock", (x0 + x1) / 2, WALL_H + 0.22, (z0 + z1) / 2, x1 - x0 + 1, 0.44, z1 - z0 + 1, 3, 0.8, 2);
+    for (const { x0, x1, z0, z1, roof } of this.map.areas) {
+      if (!roof) continue;
+      m.quad("floor", [x0, 0, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1], 2.4, 1, 0.45);
+      m.quad("roof", [x0, WALL_H, z0], [x1 - x0, 0, 0], [0, 0, z1 - z0], 3.2, 0.9, 0.6);
+    }
+    for (const [x0, x1, z0, z1] of [[-8, 20, -18, 6], [8, 20, 6.5, 18]])
+      m.box("rock", (x0 + x1) / 2, WALL_H + 0.22, (z0 + z1) / 2, x1 - x0 + 1, 0.44, z1 - z0 + 1, 3, 0.8, 2);
     for (const s of this.map.solids) {
       const w = s.x1 - s.x0, d = s.z1 - s.z0, x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2;
       if (s.kind === "wall") m.box("wall", x, (s.y0 + s.y1) / 2, z, w, s.y1 - s.y0, d, WALL_H, 1, 0.42);
@@ -109,10 +122,10 @@ export class Level {
     for (const w of this.map.windows) {
       const along = w.nx === 0, cx = w.x, cz = w.z;
       for (const s of [-1, 1])
-        m.box("iron", cx + (along ? s * (WINDOW_W / 2 + 0.03) : 0), (SILL + WINDOW_TOP) / 2, cz + (along ? 0 : s * (WINDOW_W / 2 + 0.03)),
+        m.box("iron", cx + (along ? s * (WINDOW_W / 2 + 0.03) : 0), w.y + (SILL + WINDOW_TOP) / 2, cz + (along ? 0 : s * (WINDOW_W / 2 + 0.03)),
           along ? 0.1 : WALL_T + 0.1, WINDOW_TOP - SILL + 0.16, along ? WALL_T + 0.1 : 0.1, 0.8);
       for (const y of [SILL, WINDOW_TOP])
-        m.box("iron", cx, y, cz, along ? WINDOW_W + 0.24 : WALL_T + 0.14, 0.09, along ? WALL_T + 0.14 : WINDOW_W + 0.24, 0.8);
+        m.box("iron", cx, w.y + y, cz, along ? WINDOW_W + 0.24 : WALL_T + 0.14, 0.09, along ? WALL_T + 0.14 : WINDOW_W + 0.24, 0.8);
     }
     for (const d of this.map.doors)
       for (const s of [-1, 1])
@@ -203,39 +216,13 @@ export class Level {
       m.geo("iron", cyl(0.008, WALL_H - y, 5, 1), M(x, (WALL_H + y) / 2, z));
     }
     m.geo("iron", new THREE.TorusGeometry(0.34, 0.07, 10, 24), M(19.7, 1.9, -15.2, 0, Math.PI / 2, 0));
-
-    // Aerial mast on the rocks.
-    for (let i = 0; i < 7; i++) {
-      const y = i * 2, w = 1.3 - i * 0.16;
-      for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.pipe(m, "iron", [[26 + a * w, y, -20 + c * w], [26 + a * (w - 0.16), y + 2, -20 + c * (w - 0.16)]], 0.05);
-      this.pipe(m, "iron", [[26 - w, y, -20 - w], [26 + w - 0.16, y + 2, -20 - w + 0.16]], 0.03);
-      this.pipe(m, "iron", [[26 - w, y, -20 + w], [26 + w - 0.16, y + 2, -20 + w - 0.16]], 0.03);
-    }
   }
 
   private terrain(m: Mesher): void {
-    const { x0, x1, z0, z1 } = this.map.bounds;
-    const g = new THREE.PlaneGeometry(100, 100, 74, 74).rotateX(-Math.PI / 2).translate(6, 0, -6);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), z = p.getZ(i);
-      const out = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
-      const n = Math.sin(x * 0.7 + z * 0.31) * Math.cos(z * 0.63 - x * 0.2) + Math.sin(x * 1.9) * Math.sin(z * 1.7) * 0.4;
-      const far = Math.max(0, out - 10);
-      p.setY(i, out <= 0 ? -0.3 : -0.02 + far * 0.03 * (1 + n * 2.2) - Math.max(0, out - 17) * 0.36 + Math.min(1, far) * n * 0.35);
-    }
+    const g = new THREE.PlaneGeometry(130, 130, 88, 88).rotateX(-Math.PI / 2).translate(15, 0, -9), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, terrainHeight(this.map, p.getX(i), p.getZ(i)));
     g.computeVertexNormals();
-    m.geo("rock", g, new THREE.Matrix4(), 1, 24);
-    for (let i = 0; i < 46; i++) {
-      const a = i * 2.4, r = 20 + ((i * 7) % 11), s = 0.5 + ((i * 13) % 10) * 0.17;
-      const rock = new THREE.IcosahedronGeometry(s, 1), q = rock.attributes.position;
-      for (let k = 0; k < q.count; k++) {
-        const f = 0.8 + Math.abs(Math.sin(q.getX(k) * 9 + q.getY(k) * 7 + i)) * 0.4;
-        q.setXYZ(k, q.getX(k) * f * 1.3, q.getY(k) * f * 0.8, q.getZ(k) * f);
-      }
-      rock.computeVertexNormals();
-      m.geo("rock", rock, new THREE.Matrix4().makeTranslation(6 + Math.cos(a) * (r + 6), 0.1, -6 + Math.sin(a) * r), 0.9, 1);
-    }
+    m.geo("rock", g, new THREE.Matrix4(), 1, 31);
   }
 
   private baked(geo: THREE.BufferGeometry, x: number, y: number, z: number, n: [number, number, number] | null): THREE.BufferGeometry {
@@ -255,9 +242,9 @@ export class Level {
         const len = WINDOW_W + 0.36, geo = new THREE.BoxGeometry(len, 0.19, 0.045);
         const uv = geo.attributes.uv;
         for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 1.3 + i * 0.31, uv.getY(k) * 0.12 + ((w.id + i * 3) % 8) / 8);
-        this.baked(geo, w.x - w.nx * 0.5, 1.5, w.z - w.nz * 0.5, [-w.nx, 0, -w.nz]);
+        this.baked(geo, w.x - w.nx * 0.5, w.y + 1.5, w.z - w.nz * 0.5, [-w.nx, 0, -w.nz]);
         const mesh = new THREE.Mesh(geo, mat);
-        const y = SILL + 0.14 + i * 0.235;
+        const y = w.y + SILL + 0.14 + i * 0.235;
         mesh.position.set(w.x - w.nx * (WALL_T / 2 + 0.05), y, w.z - w.nz * (WALL_T / 2 + 0.05));
         mesh.rotation.set(0, Math.atan2(w.nx, w.nz), (((i * 37 + w.id * 17) % 10) - 4.5) * 0.028, "YXZ");
         mesh.castShadow = true;
@@ -283,9 +270,10 @@ export class Level {
       const back = wheel.clone();
       back.position.z = -0.16;
       g.add(wheel, back);
+      g.traverse((o) => { o.castShadow = true; });
+      fuse(g);
       g.position.set(d.x, DOOR_H / 2, d.z);
       if (d.axis === "z") g.rotation.y = Math.PI / 2;
-      g.traverse((o) => { o.castShadow = true; });
       this.group.add(g);
       this.doors.set(d.id, { mesh: g, t: 0, open: false, axis: d.axis });
     }
@@ -369,13 +357,13 @@ export class Level {
 
   private lamps(): void {
     const cage = new THREE.MeshStandardMaterial({ color: 0x20262a, roughness: 0.6, metalness: 0.5 });
-    for (const l of LAMPS) {
+    for (const l of [...LAMPS, ...POSTS.map((p) => ({ ...p, y: p.h }))]) {
       const c = new THREE.Color(l.color), g = new THREE.Group();
       g.position.set(l.x, l.y, l.z);
       const shade = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.2, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0x33443f, side: THREE.DoubleSide, roughness: 0.7 }));
       shade.position.y = 0.06;
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(3.2) }));
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, WALL_H - l.y, 6), cage);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, Math.max(0.1, WALL_H - l.y), 6), cage);
       rod.position.y = (WALL_H - l.y) / 2 + 0.1;
       g.add(shade, bulb, rod);
       this.group.add(g);
@@ -466,7 +454,7 @@ export class Level {
     this.beam.castShadow = true;
     this.beam.shadow.mapSize.set(1024, 1024);
     this.beam.shadow.camera.near = 18;
-    this.beam.shadow.camera.far = 95;
+    this.beam.shadow.camera.far = 140;
     this.beam.shadow.bias = -0.0001;
     this.beam.shadow.normalBias = 0.03;
     this.group.add(this.beam, this.beam.target);
@@ -494,7 +482,7 @@ export class Level {
     });
     const g = new THREE.PlaneGeometry(420, 420, 120, 120).rotateX(-Math.PI / 2);
     const mesh = new THREE.Mesh(g, mat);
-    mesh.position.y = -2.1;
+    mesh.position.y = -1.75;
     this.outside.add(mesh);
     return mat;
   }
@@ -521,11 +509,12 @@ export class Level {
   }
 
   private makeRain(): THREE.LineSegments {
-    const n = 2600, { x0, x1, z0, z1 } = this.map.bounds;
+    const roofed = this.map.areas.filter((a) => a.roof);
+    const n = 4600, { x0, x1, z0, z1 } = this.map.bounds;
     const pos = new Float32Array(n * 6), seed = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) {
       let x = 0, z = 0;
-      do { x = x0 - 16 + Math.random() * (x1 - x0 + 32); z = z0 - 16 + Math.random() * (z1 - z0 + 32); } while (x > x0 - 0.6 && x < x1 + 0.6 && z > z0 - 0.6 && z < z1 + 0.6);
+      do { x = x0 - 16 + Math.random() * (x1 - x0 + 32); z = z0 - 16 + Math.random() * (z1 - z0 + 32); } while (roofed.some((a) => x > a.x0 - 0.6 && x < a.x1 + 0.6 && z > a.z0 - 0.6 && z < a.z1 + 0.6));
       const s = Math.random();
       pos.set([x, 0, z, x + 0.05, 0.5, z + 0.03], i * 6);
       seed.set([s, s], i * 2);
@@ -547,10 +536,11 @@ export class Level {
   setDetail(low: boolean): void {
     this.beam.castShadow = !low;
     this.beam.visible = !low;
-    this.rain.geometry.setDrawRange(0, low ? 1800 : 5200);
+    this.rain.geometry.setDrawRange(0, low ? 3400 : 9200);
   }
 
   reset(): void {
+    this.works.reset();
     for (const d of this.doors.values()) { d.open = false; d.t = 0; d.mesh.position.y = DOOR_H / 2; d.mesh.visible = true; }
     for (const l of this.boards) for (const b of l) { b.up = true; b.t = 1; b.mesh.visible = true; b.mesh.position.copy(b.home); b.mesh.rotation.copy(b.rot); }
   }
@@ -591,12 +581,13 @@ export class Level {
           b.t += dt;
           b.vel.y -= dt * 9.8;
           b.mesh.position.addScaledVector(b.vel, dt);
-          b.mesh.rotation.x += dt * 5 * (b.mesh.position.y > 0.05 ? 1 : 0);
-          if (b.mesh.position.y < 0.05) { b.mesh.position.y = 0.05; b.vel.set(0, 0, 0); b.mesh.rotation.x = Math.PI / 2; }
+          b.mesh.rotation.x += dt * 5 * (b.mesh.position.y > w.y + 0.05 ? 1 : 0);
+          if (b.mesh.position.y < w.y + 0.05) { b.mesh.position.y = w.y + 0.05; b.vel.set(0, 0, 0); b.mesh.rotation.x = Math.PI / 2; }
           b.mesh.visible = b.t < 2.8;
         }
       }
     }
+    this.works.update(dt, time, sim);
     const a = time * 0.42;
     this.beamPivot.rotation.y = a;
     this.beam.target.position.set(this.beam.position.x - Math.sin(a) * 60, 1, this.beam.position.z - Math.cos(a) * 60);

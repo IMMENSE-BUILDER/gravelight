@@ -91,19 +91,19 @@ function frame(now: number): void {
         view.handle(e, sim);
         audio.handle(e, sim);
         hud.handle(e, input.device);
-        if (e.type === "death") {
-          overIn = 2.4;
+        if (e.type === "death" || e.type === "escaped") {
+          overIn = e.type === "death" ? 2.4 : 5.5;
           record = recordRun({ tide: sim.tide, kills: sim.player.kills, points: sim.player.earned });
         }
       }
       sim.events.length = 0;
     }
     hud.update(dt, sim, input.device, innerHeight, view.camera.fov);
-    if (sim.player.dead && (overIn -= dt) <= 0) {
+    if ((sim.player.dead || sim.escaped) && (overIn -= dt) <= 0) {
       state = "over";
       input.setActive(false);
       hud.show(false);
-      menu.show("over", sim, record);
+      menu.show(sim.escaped ? "won" : "over", sim, record);
     }
   }
   if (state !== "paused") {

@@ -4,6 +4,10 @@ An original first-person horde survival game. A storm has cut off a coastal rela
 
 All models, textures and sounds are generated in code. The only bundled asset is the Barlow Condensed font (SIL Open Font License).
 
+## Winning a run
+
+Find three glass fuses to restore the power, raise the aerial, call the relief cutter, light three beacons, and hold the jetty until it docks. Then board it and leave, or let it sail and keep fighting. Power also opens the two sea gates and runs the traps, which hurt you too.
+
 ## Run it
 
 ```sh
@@ -30,7 +34,7 @@ Touch controls appear on phones and tablets. Add `?touch` to the address to show
 
 ## Layout
 
-- `src/sim`: game rules. Fixed 60 Hz steps, seeded randomness, no browser or Three.js imports. All tuning numbers are in `balance.ts`.
+- `src/sim`: game rules. Fixed 60 Hz steps, seeded randomness, no browser or Three.js imports. All tuning numbers are in `balance.ts`. The station layout is in `map.ts`, objectives in `objectives.ts` and traps in `traps.ts`; both keep their progress in a plain `state` object.
 - `src/render`: Three.js drawing. Reads the simulation and never changes it.
 - `src/audio`, `src/input`, `src/ui`: sound, controls, HUD and menus.
 - `tests`: rules tests, plus a scripted bot that plays whole runs to check balance.

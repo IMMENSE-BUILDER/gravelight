@@ -7,7 +7,7 @@ export function pushOut(p: P2, r: number, solids: readonly Solid[]): void {
   for (let pass = 0; pass < 3; pass++) {
     let moved = false;
     for (const s of solids) {
-      if (!s.enabled || s.y0 > 1.7) continue;
+      if (!s.enabled || s.walk || s.y0 > 1.7) continue;
       const cx = Math.max(s.x0, Math.min(p.x, s.x1));
       const cz = Math.max(s.z0, Math.min(p.z, s.z1));
       const dx = p.x - cx, dz = p.z - cz;

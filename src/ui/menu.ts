@@ -1,7 +1,7 @@
 import type { Sim } from "../sim/sim";
 import { loadBest, type Settings } from "./store";
 
-type Screen = "loading" | "main" | "pause" | "settings" | "controls" | "over";
+type Screen = "loading" | "main" | "pause" | "settings" | "controls" | "over" | "won";
 interface Hooks { play(): void; resume(): void; quit(): void; change(s: Settings): void }
 
 const RANGES: [keyof Settings, string, number, number, number, (v: number) => string][] = [
@@ -63,11 +63,11 @@ export class Menu {
         <nav>${btn("play", "Hold the station", true)}${btn("settings", "Settings")}${btn("controls", "Controls")}</nav>
         <footer>${best.tide ? `Best run: tide ${best.tide}, ${best.kills} kills` : "No runs yet"}</footer>`;
     if (to === "pause") this.root.innerHTML = `<h2>Paused</h2><nav>${btn("resume", "Resume", true)}${btn("settings", "Settings")}${btn("controls", "Controls")}${btn("play", "Restart")}${btn("quit", "Main menu")}</nav>`;
-    if (to === "over" && sim) {
+    if ((to === "over" || to === "won") && sim) {
       const p = sim.player, acc = p.shots ? Math.round((p.hits / p.shots) * 100) : 0;
-      this.root.innerHTML = `<h2>The tide took you</h2><p>${record ? "New best run. " : ""}You reached tide ${sim.tide}.</p>
+      this.root.innerHTML = `<h2>${to === "won" ? "You made it out" : "The tide took you"}</h2><p>${record ? "New best run. " : ""}${to === "won" ? `The cutter took you off at tide ${sim.tide}. Gravelight goes dark behind you.` : `You reached tide ${sim.tide}.`}</p>
         <dl><div><dt>Kills</dt><dd>${p.kills}</dd></div><div><dt>Head shots</dt><dd>${p.heads}</dd></div><div><dt>Accuracy</dt><dd>${acc}%</dd></div><div><dt>Points earned</dt><dd>${p.earned.toLocaleString("en")}</dd></div></dl>
-        <nav>${btn("play", "Try again", true)}${btn("quit", "Main menu")}</nav>`;
+        <nav>${btn("play", to === "won" ? "Play again" : "Try again", true)}${btn("quit", "Main menu")}</nav>`;
     }
     if (to === "controls") this.root.innerHTML = `<h2>Controls</h2><table><thead><tr><th>Action</th><th>Keyboard and mouse</th><th>Controller</th></tr></thead><tbody>${CONTROLS.map((r) => `<tr><th scope="row">${r[0]}</th><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</tbody></table><nav>${btn("back", "Back", true)}</nav>`;
     if (to === "settings")

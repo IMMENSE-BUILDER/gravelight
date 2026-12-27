@@ -1,12 +1,14 @@
 import {
-  DROP, DROPS, GAIT_SPEED, MELEE, PERKS, PERK_LIMIT, PLAYER, POINTS, SECOND_WIND_LIMIT, STEP, UPGRADE, WEAPONS, ZOMBIE,
+  DROP, DROPS, GAIT_SPEED, MELEE, OBJECTIVE, PERKS, PERK_LIMIT, PLAYER, POINTS, SECOND_WIND_LIMIT, STEP, STRAGGLER, UPGRADE, WEAPONS, ZOMBIE,
   runnerShare, spawnDelay, sprinterShare, tideCount, zombieHealth,
   type DropId, type Gait, type PerkId, type WeaponDef, type WeaponId,
 } from "./balance";
 import { clearLine, pushOut, rayColumn, raySphere, rayWorld } from "./collide";
-import { buildMap, type DoorDef, type GameMap, type StationDef, type WindowDef, type ZoneId } from "./map";
+import { areaAt, buildMap, groundAt, type DoorDef, type GameMap, type StationDef, type WindowDef, type ZoneId } from "./map";
 import { Nav } from "./nav";
+import { Objectives, type Beat, type Task } from "./objectives";
 import { Rng } from "./rng";
+import { Traps } from "./traps";
 
 export interface SimInput {
   moveX: number;
@@ -72,14 +74,18 @@ export type SimEvent =
   | { type: "ebb"; tide: number }
   | { type: "drop"; drop: DropId }
   | { type: "perk"; perk: PerkId }
-  | { type: "upgrade"; weapon: WeaponId };
+  | { type: "upgrade"; weapon: WeaponId }
+  | { type: "objective"; beat: Beat }
+  | { type: "trap"; id: string; on: boolean }
+  | { type: "escaped" };
 
-export interface Prompt { text: string; cost: number; hold: boolean; affordable: boolean }
+export interface Prompt { text: string; cost: number; hold: boolean; affordable: boolean; progress?: number }
 
 type Target =
   | { kind: "door"; door: DoorDef }
   | { kind: "station"; station: StationDef }
-  | { kind: "window"; barrier: Barrier };
+  | { kind: "window"; barrier: Barrier }
+  | { kind: "task"; task: Task };
 
 export class Sim {
   readonly map: GameMap;
@@ -90,6 +96,10 @@ export class Sim {
   readonly barriers: Barrier[];
   readonly drops: Drop[] = [];
   readonly openDoors = new Set<string>();
+  readonly objectives: Objectives;
+  readonly traps: Traps;
+  /** The player left on the cutter. The simulation stops here. */
+  escaped = false;
 
   time = 0;
   tide = 0;
@@ -101,7 +111,7 @@ export class Sim {
   doubleT = 0;
 
   player = {
-    x: 0, z: 0, vx: 0, vz: 0, yaw: 0, pitch: 0,
+    x: 0, y: 0, z: 0, vx: 0, vz: 0, yaw: 0, pitch: 0,
     /** Upward kick in radians, shared by the shots and the view. */
     recoil: 0,
     hp: PLAYER.health as number, stamina: PLAYER.stamina as number,
@@ -122,6 +132,8 @@ export class Sim {
   private spawnIn = 0;
   private navIn = 0;
   private repairT = 0;
+  private taskT = 0;
+  private taskId = "";
   private boardPoints = 0;
   private dropsThisTide = 0;
   private dropChance = 0.02;
@@ -139,6 +151,24 @@ export class Sim {
     this.guns.push(this.makeGun("warden"));
     this.guns[0].reserve = 40;
     this.nav.setTarget(this.player.x, this.player.z);
+    const sim = this;
+    this.objectives = new Objectives({
+      map: this.map,
+      player: this.player,
+      get tide() { return sim.tide; },
+      beat: (beat) => this.emit({ type: "objective", beat }),
+      openDoor: (id) => this.openDoor(id),
+      supply: () => { for (const g of this.guns) g.reserve = this.reserveSize(g); this.addPoints(OBJECTIVE.supplyPoints, true); },
+      escape: () => { this.escaped = true; this.emit({ type: "escaped" }); },
+    }, seed);
+    this.traps = new Traps({
+      map: this.map,
+      player: this.player,
+      zombies: this.zombies,
+      trapHit: (i, damage) => { const z = this.zombies[i]; z.hp -= damage; if (z.hp <= 0) this.kill(z); },
+      trapPlayer: (damage, x, z) => this.hurt(damage, x, z),
+      trapSwitched: (id, on) => this.emit({ type: "trap", id, on }),
+    });
   }
 
   get held(): Gun { return this.guns[this.gun]; }
@@ -162,6 +192,7 @@ export class Sim {
   private emit(e: SimEvent): void { this.events.push(e); }
 
   step(input: SimInput): void {
+    if (this.escaped) return;
     const dt = STEP;
     this.time += dt;
     if (this.player.dead) {
@@ -171,6 +202,8 @@ export class Sim {
     this.updatePlayer(input, dt);
     this.updateGun(input, dt);
     this.updateInteract(input, dt);
+    this.objectives.step(dt);
+    this.traps.step(dt);
     this.navIn -= dt;
     if (this.navIn <= 0) {
       this.navIn = 0.2;
@@ -208,15 +241,22 @@ export class Sim {
     const ox = p.x, oz = p.z;
     p.x += p.vx * dt;
     p.z += p.vz * dt;
+    let shoveX = 0, shoveZ = 0;
     for (const z of this.zombies) {
       if (z.state !== "chase" && z.state !== "attack") continue;
       const dx = p.x - z.x, dz = p.z - z.z, d = Math.hypot(dx, dz);
       if (d < 0.62 && d > 1e-4) {
-        p.x += (dx / d) * (0.62 - d);
-        p.z += (dz / d) * (0.62 - d);
+        shoveX += (dx / d) * (0.62 - d);
+        shoveZ += (dz / d) * (0.62 - d);
       }
     }
+    // A crowd adds up its shoves, which must not be enough to carry the player through a wall.
+    const shove = Math.hypot(shoveX, shoveZ), cap = shove > 0.15 ? 0.15 / shove : 1;
+    p.x += shoveX * cap;
+    p.z += shoveZ * cap;
     pushOut(p, PLAYER.radius, this.map.solids);
+    if (!areaAt(this.map, p.x, p.z)) { p.x = ox; p.z = oz; }
+    p.y = groundAt(this.map, p.x, p.z);
     p.moving = Math.hypot(p.x - ox, p.z - oz) / dt;
 
     const adsGoal = input.ads && !p.sprinting && this.action !== "reload" && this.action !== "melee" ? 1 : 0;
@@ -338,7 +378,7 @@ export class Sim {
   }
 
   private fire(g: Gun): void {
-    const p = this.player, d = g.def;
+    const p = this.player, d = g.def, eye = p.y + PLAYER.eye;
     g.mag--;
     p.shots++;
     this.cooldown = d.interval;
@@ -351,7 +391,7 @@ export class Sim {
       const yaw = p.yaw + Math.cos(a) * r, pitch = p.pitch + p.recoil + Math.sin(a) * r;
       const c = Math.cos(pitch);
       const dx = -Math.sin(yaw) * c, dy = Math.sin(pitch), dz = -Math.cos(yaw) * c;
-      const wall = rayWorld(p.x, PLAYER.eye, p.z, dx, dy, dz, 80, this.map.solids);
+      const wall = rayWorld(p.x, eye, p.z, dx, dy, dz, 80, this.map.solids);
       const found = this.zombies
         .map((z) => ({ z, ...this.rayZombie(z, dx, dy, dz) }))
         .filter((f) => f.t < wall)
@@ -365,9 +405,9 @@ export class Sim {
         acc.damage += dmg;
         acc.head ||= f.head;
         best.set(f.z, acc);
-        this.emit({ type: "blood", x: p.x + dx * f.t, y: PLAYER.eye + dy * f.t, z: p.z + dz * f.t, head: f.head });
+        this.emit({ type: "blood", x: p.x + dx * f.t, y: eye + dy * f.t, z: p.z + dz * f.t, head: f.head });
       }
-      if (!found.length && wall < 80) this.emit({ type: "impact", x: p.x + dx * wall, y: PLAYER.eye + dy * wall, z: p.z + dz * wall });
+      if (!found.length && wall < 80) this.emit({ type: "impact", x: p.x + dx * wall, y: eye + dy * wall, z: p.z + dz * wall });
     }
     if (hit) p.hits++;
     for (const [z, h] of best) this.damage(z, h.damage, h.head, "gun", h.dx, h.dz);
@@ -377,11 +417,11 @@ export class Sim {
 
   private rayZombie(z: Zombie, dx: number, dy: number, dz: number): { t: number; head: boolean } {
     if (z.state === "dead" || z.state === "rise") return { t: Infinity, head: false };
-    const p = this.player, y = z.y;
+    const p = this.player, y = z.y, eye = p.y + PLAYER.eye;
     const hx = z.x + Math.sin(z.yaw) * 0.14, hz = z.z + Math.cos(z.yaw) * 0.14;
-    const head = raySphere(p.x, PLAYER.eye, p.z, dx, dy, dz, hx, y + 1.62, hz, 0.19);
-    const torso = rayColumn(p.x, PLAYER.eye, p.z, dx, dy, dz, z.x, z.z, 0.29, y + 0.82, y + 1.46);
-    const legs = rayColumn(p.x, PLAYER.eye, p.z, dx, dy, dz, z.x, z.z, 0.22, y, y + 0.82);
+    const head = raySphere(p.x, eye, p.z, dx, dy, dz, hx, y + 1.62, hz, 0.19);
+    const torso = rayColumn(p.x, eye, p.z, dx, dy, dz, z.x, z.z, 0.29, y + 0.82, y + 1.46);
+    const legs = rayColumn(p.x, eye, p.z, dx, dy, dz, z.x, z.z, 0.22, y, y + 0.82);
     const body = Math.min(torso, legs);
     return head <= body ? { t: head, head: head < Infinity } : { t: body, head: false };
   }
@@ -399,7 +439,7 @@ export class Sim {
     }
     this.emit({ type: "melee", hit: !!target });
     if (!target) return;
-    this.emit({ type: "blood", x: target.x, y: 1.3, z: target.z, head: false });
+    this.emit({ type: "blood", x: target.x, y: target.y + 1.3, z: target.z, head: false });
     this.damage(target, MELEE.damage, false, "melee", target.x - p.x, target.z - p.z);
   }
 
@@ -432,8 +472,7 @@ export class Sim {
   // Power-ups
 
   private maybeDrop(z: Zombie): void {
-    const b = this.map.bounds;
-    if (this.dropsThisTide >= DROP.perTide || z.x < b.x0 + 0.4 || z.x > b.x1 - 0.4 || z.z < b.z0 + 0.4 || z.z > b.z1 - 0.4) return;
+    if (this.dropsThisTide >= DROP.perTide || !areaAt(this.map, z.x, z.z)) return;
     this.dropChance += 0.003;
     if (this.rng.next() > this.dropChance) return;
     this.dropChance = 0.01;
@@ -478,6 +517,8 @@ export class Sim {
       if (s > score) { score = s; best = t; }
     };
     for (const door of this.map.doors) if (!this.openDoors.has(door.id)) consider(door.x, door.z, 2, { kind: "door", door });
+    for (const task of this.objectives.tasks()) consider(task.x, task.z, task.range, { kind: "task", task });
+    if (this.objectives.powered) for (const task of this.traps.tasks()) consider(task.x, task.z, task.range, { kind: "task", task });
     for (const station of this.map.stations) consider(station.x, station.z, 2.1, { kind: "station", station });
     for (const barrier of this.barriers)
       if (barrier.boards < ZOMBIE.boards) consider(barrier.def.x, barrier.def.z, 1.7, { kind: "window", barrier });
@@ -486,8 +527,10 @@ export class Sim {
 
   private offer(t: Target): { text: string; cost: number; buy: () => void } | null {
     const p = this.player;
+    if (t.kind === "door" && t.door.powered) return { text: `The ${t.door.name} needs power`, cost: 0, buy: () => this.emit({ type: "denied" }) };
     if (t.kind === "door") return { text: `Open the ${t.door.name}`, cost: t.door.cost, buy: () => this.openDoor(t.door.id) };
     if (t.kind === "window") return null;
+    if (t.kind === "task") return { text: t.task.text, cost: t.task.cost, buy: t.task.run };
     const s = t.station;
     if (s.type === "gun") {
       const def = WEAPONS[s.weapon], owned = this.guns.find((g) => g.def.id === s.weapon);
@@ -530,6 +573,19 @@ export class Sim {
       return;
     }
     this.repairT = 0;
+    if (t?.kind === "task" && t.task.hold > 0) {
+      const { id, text, hold, run } = t.task;
+      if (!input.use || this.taskId !== id) this.taskT = 0;
+      this.taskId = id;
+      if (input.use) this.taskT += dt;
+      this.prompt = { text, cost: 0, hold: true, affordable: true, progress: Math.min(1, this.taskT / hold) };
+      if (this.taskT >= hold) {
+        this.taskT = 0;
+        run();
+      }
+      return;
+    }
+    this.taskT = 0;
     const o = t && this.offer(t);
     if (!o) return;
     this.prompt = { text: o.text, cost: o.cost, hold: false, affordable: this.player.points >= o.cost };
@@ -593,6 +649,11 @@ export class Sim {
     const p = this.player;
     const near = this.zombies.reduce((n, z) => n + (z.state !== "dead" && Math.hypot(z.x - p.x, z.z - p.z) < 4 ? 1 : 0), 0);
     this.pressure = Math.max(0, Math.min(1, this.pressure + dt * (near >= 5 ? 0.12 : -0.14)));
+    const o = this.objectives;
+    if (o.surging && this.tide > 0) {
+      this.rest = Math.min(this.rest, 0.5);
+      if (this.toSpawn === 0 && o.state.surge > 0) { o.state.surge--; this.toSpawn = 1; }
+    }
     if (this.rest > 0) {
       this.rest -= dt;
       if (this.rest <= 0) this.startTide(this.tide + 1);
@@ -602,7 +663,7 @@ export class Sim {
     if (this.toSpawn > 0 && this.spawnIn <= 0 && this.alive < ZOMBIE.cap) {
       this.spawn();
       this.toSpawn--;
-      this.spawnIn = spawnDelay(this.tide) * (1 + this.pressure * 0.8);
+      this.spawnIn = spawnDelay(this.tide) * (1 + this.pressure * 0.8) * (o.surging ? OBJECTIVE.surgeSpawn : 1);
     }
     if (this.toSpawn === 0 && this.alive === 0) {
       this.rest = 9;
@@ -618,17 +679,17 @@ export class Sim {
   spawn(gait = this.rollGait()): Zombie {
     const zones = this.zones();
     const near = this.barriers
-      .filter((b) => zones.has(b.def.zone))
+      .filter((b) => zones.has(b.def.zone) && !(b.def.until && zones.has(b.def.until)))
       .map((b) => ({ b, d: this.nav.distance(b.def.x - b.def.nx * 0.8, b.def.z - b.def.nz * 0.8) + b.queue.length * 3 }))
       .sort((a, b) => a.d - b.d)
       .slice(0, 4);
     const { b } = this.rng.pick(near);
-    const side = this.rng.range(-3, 3), out = this.rng.range(6.5, 9.5);
+    const side = this.rng.range(-3, 3), out = this.rng.range(...b.def.reach);
     const [lo, hi] = GAIT_SPEED[gait];
     const hp = zombieHealth(this.tide) * (gait === "sprint" ? 0.5 : 1);
     const z: Zombie = {
       id: this.nextId++,
-      x: b.def.x + b.def.nx * out - b.def.nz * side, y: 0, z: b.def.z + b.def.nz * out + b.def.nx * side,
+      x: b.def.x + b.def.nx * out - b.def.nz * side, y: b.def.out, z: b.def.z + b.def.nz * out + b.def.nx * side,
       yaw: Math.atan2(-b.def.nx, -b.def.nz), speed: this.rng.range(lo, hi), moved: 0, gait, hp, maxHp: hp,
       state: "rise", t: 0, window: b, swiped: false, stagger: 0, stun: 0, headless: false, fallDir: 1,
       look: this.rng.next(), slot: this.rng.range(-1, 1), stuck: 0,
@@ -653,6 +714,7 @@ export class Sim {
       z.stun = Math.max(0, z.stun - dt);
       if (z.state === "dead") continue;
       if (z.stun === 0) this.updateZombie(z, dt);
+      if (z.state === "chase" || z.state === "attack") z.y = groundAt(this.map, z.x, z.z);
       z.moved = Math.hypot(z.x - ox, z.z - oz) / dt;
     }
     this.separate();
@@ -706,9 +768,9 @@ export class Sim {
         const from = 0.75, to = -0.85;
         z.x = def.x + def.nx * (from + (to - from) * s);
         z.z = def.z + def.nz * (from + (to - from) * s);
-        z.y = Math.sin(Math.min(1, k * 1.05) * Math.PI) * 0.98;
+        z.y = def.out + (def.y - def.out) * Math.min(1, k * 2) + Math.sin(Math.min(1, k * 1.05) * Math.PI) * 0.98;
         if (k >= 1) {
-          z.y = 0;
+          z.y = def.y;
           this.leaveWindow(z);
           this.set(z, "chase");
         }
@@ -763,7 +825,7 @@ export class Sim {
 
   /** True when nothing solid stands between a zombie and the player at arm height. */
   private inReach(z: Zombie): boolean {
-    return clearLine(z.x, 1.2, z.z, this.player.x, 1.2, this.player.z, this.map.solids);
+    return clearLine(z.x, z.y + 1.2, z.z, this.player.x, this.player.y + 1.2, this.player.z, this.map.solids);
   }
 
   private chase(z: Zombie, dt: number): void {
@@ -775,12 +837,13 @@ export class Sim {
       this.emit({ type: "swing", x: z.x, z: z.z });
       return;
     }
-    const direct = d < 4 && clearLine(z.x, 0.5, z.z, p.x, 0.5, p.z, this.map.solids);
+    const direct = d < 4 && clearLine(z.x, z.y + 0.5, z.z, p.x, p.y + 0.5, p.z, this.map.solids);
     if (direct || !this.nav.steer(z.x, z.z, this.dir)) {
       this.dir.x = dx / Math.max(d, 1e-4);
       this.dir.z = dz / Math.max(d, 1e-4);
     }
-    const speed = z.speed * (z.stagger > 0 ? 0.25 : 1);
+    const pace = d > 12 && this.nav.distance(z.x, z.z) > STRAGGLER.distance ? Math.max(z.speed, STRAGGLER.speed) : z.speed;
+    const speed = pace * (z.stagger > 0 ? 0.25 : 1);
     const ox = z.x, oz = z.z;
     z.x += this.dir.x * speed * dt;
     z.z += this.dir.z * speed * dt;

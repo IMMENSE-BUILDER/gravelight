@@ -1,6 +1,8 @@
 import { DROPS, PERKS } from "../sim/balance";
 import type { Device } from "../input/input";
+import type { Beat } from "../sim/objectives";
 import type { Sim, SimEvent } from "../sim/sim";
+import { GoalPanel } from "./goal";
 
 const USE: Record<Device, string> = { keys: "E", pad: "A", touch: "Use" };
 const TIPS = [
@@ -10,6 +12,19 @@ const TIPS = [
   "Orange eyes run faster than you walk.",
   "The workbench in the Boathouse doubles a gun's damage.",
 ];
+
+const BEATS: Record<Beat, [string, string]> = {
+  fuse: ["Fuse found", ""],
+  power: ["Power restored", "The sea gates are open. Traps can run."],
+  winch: ["The winch is turning", "Stay close. They can hear it."],
+  aerial: ["Aerial raised", "Call the cutter from the Radio Room."],
+  call: ["The cutter answered", "Light all three beacons to guide it in."],
+  beacon: ["Beacon lit", ""],
+  gust: ["A beacon blew out", "Light it again."],
+  inbound: ["Cutter inbound", "Get to the Jetty and hold it."],
+  docked: ["The cutter is alongside", "Board it to win, or let it sail and keep fighting."],
+  sail: ["The cutter sails without you", "It left you ammo and points."],
+};
 
 /** Heads-up display. Only touches the page when a value changes. */
 export class Hud {
@@ -21,6 +36,7 @@ export class Hud {
   private noteT = 0;
   private hurtT = 0;
   subtitles = true;
+  private readonly goal: GoalPanel;
 
   constructor(private readonly root: HTMLElement) {
     root.innerHTML = `
@@ -34,6 +50,7 @@ export class Hud {
       <div id="gun"><small data-k="name"></small><b data-k="mag"></b><span data-k="reserve"></span></div>`;
     for (const e of root.querySelectorAll<HTMLElement>("[data-k]")) this.el[e.dataset.k!] = e;
     for (const id of ["cross", "hit", "arc", "banner"]) this.el[`#${id}`] = root.querySelector(`#${id}`)!;
+    this.goal = new GoalPanel(root);
   }
 
   private set(k: string, v: string, html = false): void {
@@ -69,6 +86,9 @@ export class Hud {
       case "drop": this.note(DROPS[e.drop]); break;
       case "perk": this.note(PERKS[e.perk].name, PERKS[e.perk].blurb); break;
       case "upgrade": this.note("Gun upgraded", "Double damage and more ammo."); break;
+      case "objective": this.note(...BEATS[e.beat], e.beat === "docked" ? 5 : 3.4); break;
+      case "trap": this.caption(e.on ? "[Trap running]" : "[Trap powers down]"); break;
+      case "escaped": this.note("You are clear of Gravelight", "", 5); break;
       case "revive": this.note("Second Wind", "Get moving."); break;
       case "points": this.gain = this.gainT > 0 && Math.sign(this.gain) === Math.sign(e.amount) ? this.gain + e.amount : e.amount; this.gainT = 1.1; break;
       case "hitmark": this.mark = e.kill ? 0.24 : 0.12; this.el["#hit"].className = e.kill ? "kill" : e.head ? "head" : ""; break;
@@ -81,6 +101,8 @@ export class Hud {
   update(dt: number, sim: Sim, device: Device, height: number, fov: number): void {
     const p = sim.player, g = sim.held;
     for (const k of ["mark", "gainT", "noteT", "hurtT", "captionT"] as const) this[k] = Math.max(0, this[k] - dt);
+    this.root.classList.toggle("won", sim.escaped);
+    this.goal.update(sim);
     this.set("tide", String(sim.tide || 1));
     this.set("left", sim.rest > 0 ? (sim.tide ? "Calm" : "Get ready") : `${sim.remaining} left`);
     this.set("points", p.points.toLocaleString("en"));
@@ -93,7 +115,7 @@ export class Hud {
     this.el.mag.classList.toggle("low", g.mag <= sim.magSize(g) * 0.25);
     this.set("timers", [[sim.furyT, DROPS.fury], [sim.doubleT, DROPS.double]].filter(([t]) => (t as number) > 0).map(([t, n]) => `<i>${n} <b>${Math.ceil(t as number)}</b></i>`).join(""), true);
     const q = sim.prompt;
-    this.set("prompt", q && !p.dead ? `<kbd>${USE[device]}</kbd> ${q.hold ? "Hold: " : ""}${q.text}${q.cost ? ` <b class="${q.affordable ? "" : "poor"}">${q.cost.toLocaleString("en")}</b>` : ""}` : "", true);
+    this.set("prompt", q && !p.dead ? `<kbd>${USE[device]}</kbd> ${q.hold ? "Hold: " : ""}${q.text}${q.cost ? ` <b class="${q.affordable ? "" : "poor"}">${q.cost.toLocaleString("en")}</b>` : ""}${q.progress ? `<i class="bar"><u style="width:${Math.round(q.progress * 100)}%"></u></i>` : ""}` : "", true);
     if (this.captionT === 0) this.set("caption", "");
     this.el["#banner"].classList.toggle("on", this.noteT > 0);
     const gap = Math.max(5, (Math.tan((sim.spread * Math.PI) / 180) / Math.tan((fov * Math.PI) / 360)) * height * 0.5);

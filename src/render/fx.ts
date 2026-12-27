@@ -88,9 +88,9 @@ export class Fx {
     this.marks.instanceMatrix.needsUpdate = true;
   }
 
-  pool(x: number, z: number): void {
+  pool(x: number, z: number, y = 0): void {
     const d = new THREE.Object3D();
-    d.position.set(x, 0.015 + (this.stain % 9) * 0.001, z);
+    d.position.set(x, y + 0.015 + (this.stain % 9) * 0.001, z);
     d.rotation.set(-Math.PI / 2, 0, Math.random() * 6);
     d.scale.set(0.9 + Math.random() * 0.7, 0.8 + Math.random() * 0.5, 1);
     d.updateMatrix();
@@ -99,8 +99,8 @@ export class Fx {
     this.stains.instanceMatrix.needsUpdate = true;
   }
 
-  dirt(x: number, z: number): void {
-    this.spawn(x + (Math.random() - 0.5) * 0.6, 0.05, z + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 1.2, 1.5 + Math.random() * 1.6, (Math.random() - 0.5) * 1.2, [0.09, 0.1, 0.11, 0.9], 0.08, 0.6, 8);
+  dirt(x: number, z: number, y = 0): void {
+    this.spawn(x + (Math.random() - 0.5) * 0.6, y + 0.05, z + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 1.2, 1.5 + Math.random() * 1.6, (Math.random() - 0.5) * 1.2, [0.09, 0.1, 0.11, 0.9], 0.08, 0.6, 8);
   }
 
   muzzle(p: THREE.Vector3, upgraded: boolean): void {
@@ -118,7 +118,7 @@ export class Fx {
     }
   }
 
-  syncDrops(list: readonly Drop[], time: number): void {
+  syncDrops(list: readonly Drop[], time: number, ground: (x: number, z: number) => number): void {
     for (const d of list) {
       let g = this.drops.get(d.id);
       if (!g) {
@@ -136,7 +136,7 @@ export class Fx {
         this.drops.set(d.id, g);
         this.group.add(g);
       }
-      g.position.set(d.x, 0.95 + Math.sin(time * 2.6) * 0.06, d.z);
+      g.position.set(d.x, ground(d.x, d.z) + 0.95 + Math.sin(time * 2.6) * 0.06, d.z);
       g.rotation.y = time * 1.8;
       g.visible = d.life > 7 || Math.sin(d.life * 14) > -0.3;
     }
