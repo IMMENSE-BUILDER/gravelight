@@ -211,6 +211,15 @@ describe("special foes", () => {
     a.shoot(m, 1.2);
     expect(m.hp).toBeLessThan(m.maxHp);
   });
+  it("a strike never pulls a Hatchman out of the window queue", () => {
+    const { s, run } = arena(), m = s.spawn("walk", "hatchman"), w = m.window.def;
+    for (let i = 0; i < 1800 && m.state !== "window"; i++) run(STEP);
+    expect(m.state).toBe("window");
+    Object.assign(s.player, { x: w.x + w.nx * 0.7, z: w.z + w.nz * 0.7 });
+    run(0.3, { yaw: Math.atan2(w.nx, w.nz), melee: true });
+    expect(m.state).not.toBe("act");
+    expect(m.window.queue).toContain(m);
+  });
   it("Hatchman loses the hatch after enough bullets", () => {
     const { s, arm, foe, shoot, run, log } = arena(7);
     arm("harrier", 3);

@@ -565,7 +565,7 @@ export class Sim {
     if (!target) return;
     this.emit({ type: "blood", x: target.x, y: 1.3, z: target.z, head: false });
     if (guarded(target, target.x - p.x, target.z - p.z)) {
-      act(this, target, "open");
+      if (target.state === "chase" || target.state === "attack" || target.state === "act") act(this, target, "open");
       this.emit({ type: "blocked", x: target.x, y: 1.2, z: target.z, broke: false });
       this.emit({ type: "hitmark", kill: false, head: false, blocked: true });
       return;
