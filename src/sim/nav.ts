@@ -1,4 +1,4 @@
-import type { GameMap, Solid } from "./map";
+import { areaAt, type GameMap, type Solid } from "./map";
 
 const CELL = 0.4;
 const FAR = 0xffff;
@@ -12,6 +12,8 @@ export class Nav {
   readonly w: number;
   readonly h: number;
   private readonly open: Uint8Array;
+  /** Cells inside the station. Steering must never aim at the ground beyond a wall. */
+  private readonly base: Uint8Array;
   private readonly dist: Uint16Array;
   private readonly buckets: number[][] = Array.from({ length: 15 }, () => []);
   private readonly x0: number;
@@ -23,24 +25,28 @@ export class Nav {
     this.w = Math.round((map.bounds.x1 - map.bounds.x0) / CELL);
     this.h = Math.round((map.bounds.z1 - map.bounds.z0) / CELL);
     this.open = new Uint8Array(this.w * this.h);
+    this.base = new Uint8Array(this.w * this.h);
+    for (let c = 0; c < this.base.length; c++)
+      this.base[c] = areaAt(map, this.x0 + ((c % this.w) + 0.5) * CELL, this.z0 + (((c / this.w) | 0) + 0.5) * CELL) ? 1 : 0;
     this.dist = new Uint16Array(this.w * this.h).fill(FAR);
     this.rebuild(map.solids);
   }
 
   rebuild(solids: readonly Solid[]): void {
-    const r = 0.34;
-    for (let j = 0; j < this.h; j++)
-      for (let i = 0; i < this.w; i++) {
-        const x = this.x0 + (i + 0.5) * CELL, z = this.z0 + (j + 0.5) * CELL;
-        let free = 1;
-        for (const s of solids) {
-          if (!s.enabled || s.y0 > 1.7) continue;
+    const r = 0.34, { x0, z0, w, h, open } = this;
+    open.set(this.base);
+    for (const s of solids) {
+      if (!s.enabled || s.walk || s.y0 > 1.7) continue;
+      const i0 = Math.max(0, Math.floor((s.x0 - r - x0) / CELL)), i1 = Math.min(w - 1, Math.ceil((s.x1 + r - x0) / CELL));
+      const j0 = Math.max(0, Math.floor((s.z0 - r - z0) / CELL)), j1 = Math.min(h - 1, Math.ceil((s.z1 + r - z0) / CELL));
+      for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++) {
+          const x = x0 + (i + 0.5) * CELL, z = z0 + (j + 0.5) * CELL;
           const dx = x - Math.max(s.x0, Math.min(x, s.x1));
           const dz = z - Math.max(s.z0, Math.min(z, s.z1));
-          if (dx * dx + dz * dz < r * r) { free = 0; break; }
+          if (dx * dx + dz * dz < r * r) open[j * w + i] = 0;
         }
-        this.open[j * this.w + i] = free;
-      }
+    }
   }
 
   private cell(x: number, z: number): number {

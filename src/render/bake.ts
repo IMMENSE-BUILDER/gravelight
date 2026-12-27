@@ -19,6 +19,18 @@ export class Baker {
   ) {}
 
   private near: readonly Solid[] = [];
+  private readonly cells = new Map<string, Solid[]>();
+
+  /** Solids that can shade a point: lamps reach 12 m and moonlight clears a wall well inside that. */
+  private around(x: number, z: number): Solid[] {
+    const i = Math.floor(x / 4), j = Math.floor(z / 4), key = `${i},${j}`;
+    let list = this.cells.get(key);
+    if (!list) {
+      list = this.solids.filter((s) => s.x1 > i * 4 - 12 && s.x0 < i * 4 + 16 && s.z1 > j * 4 - 12 && s.z0 < j * 4 + 16);
+      this.cells.set(key, list);
+    }
+    return list;
+  }
 
   private ray(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number): number {
     return rayWorld(x, y, z, dx, dy, dz, max, this.near);
@@ -28,7 +40,7 @@ export class Baker {
     const px = x + (n ? n[0] * 0.04 : 0), py = Math.max(0.03, y + (n ? n[1] * 0.04 : 0)), pz = z + (n ? n[2] * 0.04 : 0);
     const indoors = this.inside(px, py, pz);
     // Detailed props sit inside their simple collision box, which must not shadow them.
-    this.near = this.solids.filter((s) => !within(s, px, py, pz));
+    this.near = this.around(px, pz).filter((s) => !within(s, px, py, pz));
     let open = 0, total = 0;
     for (const d of AO_DIRS) {
       const k = n ? d[0] * n[0] + d[1] * n[1] + d[2] * n[2] : 0.5;
