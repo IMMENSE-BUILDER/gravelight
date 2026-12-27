@@ -6,7 +6,7 @@
 #combat [data-c=boss] i { display: block; height: .5em; margin-top: .25em; border-radius: 2px; background: #0b1118b0; box-shadow: 0 0 0 1px #ffffff2e; overflow: hidden; }
 #combat [data-c=boss] u { display: block; height: 100%; background: #e0592f; transform-origin: left; transition: transform .12s linear; }
 #combat [data-c=boss].open u { background: var(--brass); }
-#combat [data-c=meet] { left: var(--m); top: 7.6em; width: 15em; padding: .55em .8em; border-radius: 6px; background: #0b1118c4; color: #c9d1d0; line-height: 1.22; opacity: 0; transform: translateX(-12px); transition: opacity .25s, transform .25s; }
+#combat [data-c=meet] { left: var(--m); top: 13em; width: 15em; padding: .55em .8em; border-radius: 6px; background: #0b1118c4; color: #c9d1d0; line-height: 1.22; opacity: 0; transform: translateX(-12px); transition: opacity .25s, transform .25s; }
 #combat [data-c=meet].on { opacity: 1; transform: none; }
 #combat [data-c=meet] b { display: block; font-size: 1.25em; font-weight: 700; color: var(--brass); }
 #combat [data-c=warn] { left: 0; right: 0; top: 33%; text-align: center; font-size: 1.4em; font-weight: 600; color: #ffd9a0; opacity: 0; transition: opacity .2s; }
@@ -21,6 +21,6 @@
 #touch [data-a=throw] { right: 262px; bottom: 44px; }
 @media (pointer: coarse), (max-height: 480px) {
   #combat [data-c=kit] { right: 50%; transform: translateX(50%); bottom: 6.3em; justify-items: center; }
-  #combat [data-c=meet] { width: 13em; top: 6.4em; }
+  #combat [data-c=meet] { width: 13em; top: 12em; }
 }
-@media (orientation: portrait) and (pointer: coarse) { #combat [data-c=kit] { bottom: 318px; } }
+@media (orientation: portrait) and (pointer: coarse) { #combat [data-c=kit] { bottom: 318px; } #combat [data-c=meet] { top: calc(190px + 6.5em); } }
