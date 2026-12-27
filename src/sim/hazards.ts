@@ -1,14 +1,14 @@
 import { FLASK, FOES, PLAYER, SHELL, SWELL, zombieHealth } from "./balance";
 import { clearLine, rayWorld } from "./collide";
 import { groundAt, landing } from "./map";
-import type { Sim, Zombie } from "./sim";
+import type { Cause, Sim, Zombie } from "./sim";
 
 export type ShellKind = "flare" | "flask" | "glob";
 export interface Shell {
   id: number; kind: ShellKind;
   x: number; y: number; z: number;
   vx: number; vy: number; vz: number;
-  t: number; damage: number; radius: number; burns: boolean;
+  t: number; damage: number; radius: number; burns: boolean; by?: Cause;
 }
 export interface Fire { id: number; x: number; y: number; z: number; r: number; t: number; dps: number }
 export type BlastKind = "flare" | "swell" | "spark" | "glob" | "slam";
@@ -79,7 +79,7 @@ export class Hazards {
       sim.emit({ type: "shatter", x: s.x, z: s.z });
       return true;
     }
-    if (this.blast(sim, s.x, s.y, s.z, s.radius, s.damage, "flare") > 0) p.hits++;
+    if (this.blast(sim, s.x, s.y, s.z, s.radius, s.damage, "flare", undefined, s.by) > 0) p.hits++;
     if (s.burns) this.ignite(s.x, floor, s.z, 2.1, s.damage * 0.22, 4);
     const d2 = Math.hypot(s.x - p.x, s.z - p.z);
     if (d2 < s.radius * 0.8) sim.hurt(SHELL.selfDamage * (1 - d2 / s.radius), s.x, s.z);
@@ -87,7 +87,7 @@ export class Hazards {
   }
 
   /** Hurts every foe in range with a clear line, losing 60% at the edge. Returns how many it hit. */
-  blast(sim: Sim, x: number, y: number, z: number, r: number, damage: number, kind: BlastKind, skip?: Zombie): number {
+  blast(sim: Sim, x: number, y: number, z: number, r: number, damage: number, kind: BlastKind, skip?: Zombie, by?: Cause): number {
     let hit = 0;
     sim.emit({ type: "blast", kind, x, y, z, r });
     const g = groundAt(sim.map, x, z), h = Math.max(g + 0.5, Math.min(g + 1.8, y));
@@ -97,7 +97,7 @@ export class Hazards {
       if (d > r || (d > 0.7 && !clearLine(x, h, z, m.x, m.y + 1, m.z, sim.map.solids))) continue;
       const l = Math.max(0.1, Math.hypot(dx, dz)), push = 5 * (1 - d / r);
       if (!FOES[m.kind].steady) { m.kx += (dx / l) * push; m.kz += (dz / l) * push; }
-      sim.damage(m, damage * (1 - (0.6 * d) / r), false, "blast", dx / l, dz / l);
+      sim.damage(m, damage * (1 - (0.6 * d) / r), false, "blast", dx / l, dz / l, by);
       hit++;
     }
     return hit;
@@ -105,7 +105,7 @@ export class Hazards {
 
   burst(sim: Sim, x: number, z: number): void {
     const p = sim.player, y = groundAt(sim.map, x, z) + 1.1;
-    this.blast(sim, x, y, z, SWELL.radius, zombieHealth(sim.tide || 1) * 1.6, "swell");
+    this.blast(sim, x, y, z, SWELL.radius, zombieHealth(sim.tide || 1) * 1.6, "swell", undefined, "swell");
     const d = Math.hypot(x - p.x, z - p.z);
     if (d < SWELL.radius && clearLine(x, y, z, p.x, p.y + PLAYER.eye, p.z, sim.map.solids)) sim.hurt(FOES.swell.damage * (1 - (0.7 * d) / SWELL.radius), x, z);
   }

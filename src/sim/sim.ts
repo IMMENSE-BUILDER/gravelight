@@ -77,7 +77,8 @@ export interface Barrier { def: WindowDef; boards: number; queue: Zombie[] }
 export interface Drop { id: number; type: DropId; x: number; z: number; life: number }
 
 /** What killed a zombie when it was not the last shot, strike or Flare Burst. */
-export type Cause = "fire" | "trap" | "self";
+/** What killed a foe, when it is not simply the latest shot or strike. */
+export type Cause = "fire" | "trap" | "self" | "swell" | WeaponId;
 export type SimEvent =
   | { type: "shot"; weapon: WeaponId; tier: Tier }
   | { type: "dry" | "reload" | "shell" | "swap" | "denied" | "buy" | "revive" | "death" }
@@ -524,7 +525,7 @@ export class Sim {
     const dx = -Math.sin(p.yaw) * c, dy = Math.sin(pitch), dz = -Math.cos(p.yaw) * c;
     this.hazards.launch({
       kind: "flare", x: p.x + dx * 0.3, y: p.y + PLAYER.eye - 0.06, z: p.z + dz * 0.3,
-      vx: dx * SHELL.speed, vy: dy * SHELL.speed + 0.6, vz: dz * SHELL.speed, damage: power, radius: SHELL.radius, burns,
+      vx: dx * SHELL.speed, vy: dy * SHELL.speed + 0.6, vz: dz * SHELL.speed, damage: power, radius: SHELL.radius, burns, by: this.held.def.id,
     });
   }
 
@@ -628,7 +629,7 @@ export class Sim {
     this.damage(target, MELEE.damage, false, "melee", target.x - p.x, target.z - p.z);
   }
 
-  damage(z: Zombie, amount: number, head: boolean, how: "gun" | "melee" | "blast" | "arc" | "burn", dx: number, dz: number): void {
+  damage(z: Zombie, amount: number, head: boolean, how: "gun" | "melee" | "blast" | "arc" | "burn", dx: number, dz: number, by?: Cause): void {
     if (z.state === "dead") return;
     const f = FOES[z.kind], boss = z.kind === "boss";
     if (boss && z.move === "dazed") amount *= BOSS.dazed;
@@ -653,7 +654,7 @@ export class Sim {
     z.fallDir = dx * Math.sin(z.yaw) + dz * Math.cos(z.yaw) > 0 ? 1 : -1;
     if (head) this.player.heads++;
     this.addPoints(how === "melee" ? Math.max(POINTS.melee, f.kill) : head ? f.head : f.kill, boss);
-    this.kill(z, false, how === "burn" ? "fire" : undefined);
+    this.kill(z, false, by ?? (how === "burn" ? "fire" : undefined));
     if (boss) {
       this.emit({ type: "boss", up: false, x: z.x, z: z.z });
       this.drops.push({ id: this.nextId++, type: "ammo", x: z.x - 0.5, z: z.z, life: DROP.life });
@@ -732,7 +733,7 @@ export class Sim {
     for (const task of [...this.objectives.tasks(), ...(this.objectives.powered ? this.traps.tasks() : [])])
       if (clearLine(p.x, p.y + 1.2, p.z, task.x, p.y + 1.2, task.z, this.map.solids)) consider(task.x, task.z, task.range, { kind: "task", task });
     for (const station of this.map.stations)
-      if (clearLine(p.x, p.y + PLAYER.eye, p.z, station.x + station.nx * 0.8, p.y + PLAYER.eye, station.z + station.nz * 0.8, this.map.solids)) consider(station.x, station.z, 2.1, { kind: "station", station });
+      if (Math.hypot(station.x - p.x, station.z - p.z) <= 2.1 && clearLine(p.x, p.y + PLAYER.eye, p.z, station.x + station.nx * 0.8, p.y + PLAYER.eye, station.z + station.nz * 0.8, this.map.solids)) consider(station.x, station.z, 2.1, { kind: "station", station });
     for (const barrier of this.barriers)
       if (barrier.boards < ZOMBIE.boards) consider(barrier.def.x, barrier.def.z, 1.7, { kind: "window", barrier });
     return best;

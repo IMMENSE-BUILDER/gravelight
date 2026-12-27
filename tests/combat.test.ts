@@ -359,3 +359,15 @@ describe("wall stations", () => {
     }
   });
 });
+
+describe("delayed kills", () => {
+  it("are credited to the shell or burst that made them", () => {
+    const { s, log, foe, run } = arena();
+    foe("crew", 3).hp = 1;
+    s.hazards.blast(s, s.player.x, 1, s.player.z - 3, 2, 50, "flare", undefined, "petrel");
+    foe("crew", 3).hp = 1;
+    s.hazards.burst(s, s.player.x, s.player.z - 3);
+    run(STEP);
+    expect(log.flatMap((e) => (e.type === "kill" ? [e.by] : []))).toEqual(["petrel", "swell"]);
+  });
+});

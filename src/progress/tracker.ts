@@ -39,7 +39,7 @@ export class Tracker {
   private burst = 0;
   constructor(readonly run: RunStats = emptyRun()) {}
 
-  /** Kill events follow the shot, strike or flare that caused them, so the last cause is the right one. */
+  /** Instant kills follow the shot, strike or flare that caused them. Delayed ones name their cause in `by`. */
   handle(e: SimEvent, sim: Sim): void {
     const r = this.run;
     switch (e.type) {

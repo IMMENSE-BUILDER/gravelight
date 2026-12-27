@@ -74,7 +74,7 @@ const opt = (group: string, v: string, on: boolean, name: string, text = "", loc
 export const rewardText = (r: Reward) => ("kit" in r ? `${KITS[r.kit].name} start` : "colour" in r ? `${COLOURS[r.colour].name} display colour` : `${RETICLES[r.reticle]} reticle`);
 const bar = (v: number, max: number) => `<i class="bar" style="--v:${max ? Math.min(1, v / max) : 0}"></i>`;
 export const reticle = (id: string) => `<span class="reticle" data-r="${id}" style="--g:7px"><i></i><i></i><i></i><i></i></span>`;
-const sourceName = (id: string) => (id === "strike" ? "Strikes" : id === "flare" ? "Flare Burst" : id === "fire" ? "Fire" : id === "trap" ? "Traps" : ((WEAPONS as Record<string, { name: string }>)[id]?.name ?? id));
+const sourceName = (id: string) => (id === "strike" ? "Strikes" : id === "flare" ? "Flare Burst" : id === "fire" ? "Fire" : id === "trap" ? "Traps" : id === "swell" ? "Swell bursts" : ((WEAPONS as Record<string, { name: string }>)[id]?.name ?? id));
 
 export class Menu {
   screen: Screen = "loading";
