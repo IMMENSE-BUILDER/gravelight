@@ -215,6 +215,7 @@ async function boot(): Promise<void> {
   view = new View($("game"), sim);
   view.combat.foes.onStep = (x, z) => audio.zombieStep(sim, x, z);
   view.crew.onStep = (x, z) => audio.zombieStep(sim, x, z);
+  view.fx.onCase = (x, z, big) => audio.casing(sim, x, z, big);
   view.level.onThunder = (d) => audio.thunder(d);
   input = new Input(view.gl.domElement);
   input.onPause = pause;

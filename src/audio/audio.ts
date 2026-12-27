@@ -1,250 +1,248 @@
+import { rayWorld } from "../sim/collide";
+import { groundAt } from "../sim/map";
 import type { Beat } from "../sim/objectives";
-import type { Sim, SimEvent } from "../sim/sim";
+import type { Sim, SimEvent, Zombie } from "../sim/sim";
 import { CombatAudio } from "./combat";
+import { Score } from "./score";
+import { Storm } from "./storm";
+import { Synth, type Burst, type Tone } from "./synth";
+import { growl, type Mood } from "./voice";
 
-interface Burst { type?: BiquadFilterType; f: number; to?: number; q?: number; gain: number; len: number; attack?: number; delay?: number }
-interface Tone { f: number; to?: number; wave?: OscillatorType; gain: number; len: number; attack?: number; delay?: number }
+/** What makes one gun sound different from another. */
+interface Report {
+  /** Overall size, about 0.7 for a light gun to 1.6 for a heavy one. */
+  weight: number;
+  crack: number; body: number; tail: number;
+  /** Seconds after the shot at which moving parts are heard. */
+  clack: readonly number[];
+}
+const REPORT: Partial<Record<string, Report>> = {
+  warden: { weight: 1, crack: 5200, body: 1500, tail: 0.6, clack: [0.045, 0.085] },
+  harrier: { weight: 0.84, crack: 4300, body: 1150, tail: 0.38, clack: [0.035] },
+  breaker: { weight: 1.5, crack: 3300, body: 780, tail: 1.05, clack: [0.31, 0.36, 0.52, 0.57] },
+  longwatch: { weight: 1.6, crack: 4800, body: 700, tail: 1.3, clack: [0.38, 0.5, 0.66] },
+  halyard: { weight: 1.05, crack: 5600, body: 1300, tail: 0.55, clack: [0.04] },
+  capstan: { weight: 1.2, crack: 3000, body: 800, tail: 0.5, clack: [0.045] },
+};
+const VOICES = 7;
 
 /** Every sound is synthesized here at runtime, so the game ships no audio files. */
 export class Audio {
-  private ctx: AudioContext | null = null;
+  private s: Synth | null = null;
   private readonly combat = new CombatAudio(this);
-  private master!: GainNode;
-  private sfx!: GainNode;
-  private music!: GainNode;
-  private wet!: ConvolverNode;
-  private noise!: AudioBuffer;
-  private drone: { gain: GainNode; filter: BiquadFilterNode } | null = null;
+  private storm!: Storm;
+  private score!: Score;
   private beat = 0;
   private groanIn = 2;
   private stepLen = 0;
+  private foot = 1;
+  private zombieSteps = 0;
+  private tension = 0;
+  private hot = 0;
+  private readonly voices: number[] = [];
+  private readonly spoke = new Map<number, number>();
   volume = { master: 0.8, sfx: 1, music: 0.7 };
 
-  start(): void {
-    if (this.ctx) {
-      void this.ctx.resume();
-      return;
-    }
-    const c = (this.ctx = new AudioContext());
-    this.master = c.createGain();
-    const squash = c.createDynamicsCompressor();
-    squash.threshold.value = -14;
-    squash.ratio.value = 5;
-    this.master.connect(squash).connect(c.destination);
-    this.sfx = c.createGain();
-    this.music = c.createGain();
-    this.sfx.connect(this.master);
-    this.music.connect(this.master);
-    this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
-    const d = this.noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    this.wet = c.createConvolver();
-    const ir = c.createBuffer(2, c.sampleRate * 1.3, c.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const x = ir.getChannelData(ch);
-      for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / x.length, 3.2);
-    }
-    this.wet.buffer = ir;
-    const send = c.createGain();
-    send.gain.value = 0.2;
-    this.wet.connect(send).connect(this.sfx);
+  /** Browsers only allow this after a click. Tests may pass an offline context. */
+  start(ctx?: BaseAudioContext): void {
+    if (this.s) { this.suspend(false); return; }
+    this.s = new Synth(ctx ?? new AudioContext());
     this.apply();
-    this.weather();
-    this.score();
+    this.storm = new Storm(this.s);
+    this.score = new Score(this.s);
   }
 
   apply(): void {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(this.volume.master, t, 0.05);
-    this.sfx.gain.setTargetAtTime(this.volume.sfx, t, 0.05);
-    this.music.gain.setTargetAtTime(this.volume.music, t, 0.05);
+    const s = this.s;
+    if (!s) return;
+    const t = s.now;
+    s.master.gain.setTargetAtTime(this.volume.master, t, 0.05);
+    s.sfx.gain.setTargetAtTime(this.volume.sfx, t, 0.05);
+    s.weather.gain.setTargetAtTime(this.volume.sfx, t, 0.05);
+    s.music.gain.setTargetAtTime(this.volume.music, t, 0.05);
   }
 
   suspend(on: boolean): void {
-    if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume());
+    const c = this.s?.ctx;
+    if (c && "close" in c) void (on ? (c as AudioContext).suspend() : (c as AudioContext).resume());
   }
 
-  out(pan = 0, gain = 1): AudioNode {
-    const g = this.ctx!.createGain(), p = this.ctx!.createStereoPanner();
-    g.gain.value = gain;
-    p.pan.value = Math.max(-1, Math.min(1, pan));
-    g.connect(p);
-    p.connect(this.sfx);
-    p.connect(this.wet);
-    return g;
-  }
-
-  private env(gain: number, len: number, attack: number, at: number): GainNode {
-    const g = this.ctx!.createGain();
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), at + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + len);
-    return g;
-  }
-
-  burst(to: AudioNode, b: Burst): void {
-    const c = this.ctx!, at = c.currentTime + (b.delay ?? 0), s = c.createBufferSource(), f = c.createBiquadFilter();
-    s.buffer = this.noise;
-    f.type = b.type ?? "bandpass";
-    f.frequency.setValueAtTime(b.f, at);
-    if (b.to) f.frequency.exponentialRampToValueAtTime(b.to, at + b.len);
-    f.Q.value = b.q ?? 0.8;
-    s.connect(f).connect(this.env(b.gain, b.len, b.attack ?? 0.002, at)).connect(to);
-    s.start(at, Math.random() * 1.2);
-    s.stop(at + b.len + 0.02);
-  }
-
-  tone(to: AudioNode, o: Tone): void {
-    const c = this.ctx!, at = c.currentTime + (o.delay ?? 0), s = c.createOscillator();
-    s.type = o.wave ?? "sine";
-    s.frequency.setValueAtTime(o.f, at);
-    if (o.to) s.frequency.exponentialRampToValueAtTime(o.to, at + o.len);
-    s.connect(this.env(o.gain, o.len, o.attack ?? 0.003, at)).connect(to);
-    s.start(at);
-    s.stop(at + o.len + 0.02);
-  }
-
-  private loop(filter: BiquadFilterType, freq: number, gain: number, wobble: number, rate: number): void {
-    const c = this.ctx!, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), a = c.createGain();
-    s.buffer = this.noise;
-    s.loop = true;
-    f.type = filter;
-    f.frequency.value = freq;
-    g.gain.value = gain;
-    l.frequency.value = rate;
-    a.gain.value = wobble;
-    l.connect(a).connect(f.frequency);
-    s.connect(f).connect(g).connect(this.sfx);
-    s.start();
-    l.start();
-  }
-
-  private weather(): void {
-    this.loop("bandpass", 420, 0.05, 190, 0.09);
-    this.loop("highpass", 4200, 0.012, 500, 0.21);
-    this.loop("lowpass", 130, 0.12, 60, 0.13);
-  }
-
-  private score(): void {
-    const c = this.ctx!, gain = c.createGain(), filter = c.createBiquadFilter();
-    gain.gain.value = 0.05;
-    filter.type = "lowpass";
-    filter.frequency.value = 180;
-    filter.Q.value = 3;
-    for (const [f, d] of [[36.7, 0], [36.7, 7], [55, -5], [77.8, 4]]) {
-      const o = c.createOscillator();
-      o.type = "sawtooth";
-      o.frequency.value = f;
-      o.detune.value = d;
-      o.connect(filter);
-      o.start();
-    }
-    filter.connect(gain).connect(this.music);
-    this.drone = { gain, filter };
-  }
-
+  // Entry points for sounds kept in other files. Call them only after `start`.
+  out(pan = 0, gain = 1): AudioNode { return this.s!.out(pan, gain); }
+  burst(to: AudioNode, b: Burst): void { this.s!.burst(to, b); }
+  tone(to: AudioNode, o: Tone): void { this.s!.tone(to, o); }
   place(sim: Sim, x: number, z: number): { pan: number; gain: number } {
     const p = sim.player, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
     return { pan: ((dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)) / Math.max(1, d)) * 0.8, gain: 1 / (1 + d * d * 0.05) };
   }
 
-  groan(sim: Sim, x: number, z: number, mood: "idle" | "attack" | "sprint" | "die"): void {
-    if (!this.ctx) return;
-    const c = this.ctx, at = c.currentTime, s = this.place(sim, x, z), to = this.out(s.pan, s.gain * (mood === "idle" ? 0.55 : 0.85));
-    const len = mood === "attack" ? 0.55 : mood === "die" ? 0.75 : mood === "sprint" ? 0.9 : 1.1 + Math.random() * 0.8;
-    const base = (mood === "sprint" ? 165 : mood === "attack" ? 120 : 82) * (0.85 + Math.random() * 0.35);
-    const o = c.createOscillator(), wob = c.createOscillator(), wg = c.createGain(), e = this.env(0.5, len, len * 0.25, at);
-    o.type = "sawtooth";
-    o.frequency.setValueAtTime(base, at);
-    o.frequency.linearRampToValueAtTime(base * (mood === "attack" || mood === "sprint" ? 1.5 : 1.15), at + len * 0.4);
-    o.frequency.linearRampToValueAtTime(base * 0.62, at + len);
-    wob.frequency.value = 23 + Math.random() * 14;
-    wg.gain.value = base * 0.2;
-    wob.connect(wg).connect(o.frequency);
-    for (const [f, k] of [[480, 0.7], [1050, 0.35], [2300, 0.12]]) {
-      const b = c.createBiquadFilter(), g = c.createGain();
-      b.type = "bandpass";
-      b.frequency.setValueAtTime(f * 0.8, at);
-      b.frequency.linearRampToValueAtTime(f * 1.15, at + len * 0.4);
-      b.frequency.linearRampToValueAtTime(f * 0.7, at + len);
-      b.Q.value = 6;
-      g.gain.value = k;
-      o.connect(b).connect(g).connect(e);
-    }
-    e.connect(to);
-    o.start(at); wob.start(at);
-    o.stop(at + len + 0.05); wob.stop(at + len + 0.05);
-    this.burst(to, { f: 700, to: 380, q: 1.5, gain: 0.12, len, attack: len * 0.3 });
+  /** A spatial output at a point in the world, dulled when a wall is in the way. */
+  private at(sim: Sim, x: number, z: number, gain: number, y = sim.player.y + 1.4): AudioNode {
+    const p = sim.player, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+    const hidden = d > 1 && rayWorld(p.x, p.y + 1.6, p.z, dx / d, 0, dz / d, d, sim.map.solids) < d - 0.3;
+    return this.s!.point(x, y, z, gain * (hidden ? 0.62 : 1), hidden ? 900 : Math.max(2600, 15000 - d * 620));
   }
 
-  step(gain: number, pan = 0): void {
-    if (!this.ctx) return;
-    const to = this.out(pan, gain);
-    this.burst(to, { type: "lowpass", f: 260 + Math.random() * 120, gain: 0.8, len: 0.09 });
-    this.burst(to, { f: 2200, gain: 0.1, len: 0.05, delay: 0.015 });
+  private speak(sim: Sim, z: Zombie, mood: Mood): void {
+    const s = this.s!, now = s.now;
+    while (this.voices.length && this.voices[0] < now) this.voices.shift();
+    if (this.voices.length >= VOICES && mood === "idle") return;
+    const len = growl(s, this.at(sim, z.x, z.z, mood === "idle" ? 0.6 : 0.95, z.y + 1.6), mood, z.look);
+    this.voices.push(now + len);
+    this.voices.sort((a, b) => a - b);
+    this.spoke.set(z.id, now + len);
+  }
+
+  private step(gain: number, to: AudioNode): void {
+    const s = this.s!, wet = Math.random();
+    s.tone(to, { f: 92 + Math.random() * 16, to: 48, gain: gain * 1.5, len: 0.085 });
+    s.burst(to, { type: "lowpass", f: 520 + Math.random() * 240, to: 160, gain: gain * 1.4, len: 0.075 });
+    s.burst(to, { f: 2300 + wet * 1500, q: 0.7, gain: gain * (0.12 + wet * 0.2), len: 0.05 + wet * 0.05, delay: 0.018, attack: 0.008 });
   }
 
   zombieStep(sim: Sim, x: number, z: number): void {
-    const s = this.place(sim, x, z);
-    if (s.gain > 0.25) this.step(s.gain * 0.22, s.pan);
+    if (!this.s) return;
+    const d = Math.hypot(x - sim.player.x, z - sim.player.z), now = this.s.now;
+    if (d > 9 || now - this.zombieSteps < 0.045) return;
+    this.zombieSteps = now;
+    const to = this.at(sim, x, z, 0.5, groundAt(sim.map, x, z) + 0.1);
+    this.step(0.26, to);
+    this.s.burst(to, { f: 1200, to: 480, q: 1.4, gain: 0.12, len: 0.13, attack: 0.05 });
   }
 
-  thunder(delay: number): void {
-    if (!this.ctx) return;
-    const to = this.out(Math.random() - 0.5, 0.9);
-    this.burst(to, { type: "lowpass", f: 420, to: 60, gain: 0.7, len: 3.4, attack: 0.05, delay });
-    this.burst(to, { type: "lowpass", f: 160, to: 45, gain: 0.8, len: 4.6, attack: 0.5, delay: delay + 0.2 });
+  /** A spent case landing. */
+  casing(sim: Sim, x: number, z: number, big: boolean): void {
+    if (!this.s) return;
+    const to = this.at(sim, x, z, big ? 0.3 : 0.22, groundAt(sim.map, x, z) + 0.05), f = (big ? 1250 : 3300) * (0.9 + Math.random() * 0.25);
+    for (const [i, d] of [0, 0.07 + Math.random() * 0.03].entries()) {
+      this.s.tone(to, { f, gain: 0.3 / (1 + i), len: 0.07, delay: d });
+      this.s.tone(to, { f: f * 2.36, gain: 0.16 / (1 + i), len: 0.05, delay: d });
+      this.s.burst(to, { f: f * 1.6, q: 3, gain: 0.2 / (1 + i), len: 0.02, delay: d });
+    }
+  }
+
+  thunder(delay: number): void { if (this.s) this.storm.thunder(delay); }
+
+  private shot(e: Extract<SimEvent, { type: "shot" }>, sim: Sim): void {
+    const s = this.s!, d = sim.held.def, v = 0.94 + Math.random() * 0.12;
+    const r = REPORT[e.weapon] ?? { weight: Math.max(0.75, Math.min(1.7, 0.7 + d.recoil * 0.2)), crack: 4400, body: 1200, tail: 0.5, clack: [0.05] };
+    const w = r.weight, to = s.hot();
+    s.duck(0.25 + w * 0.22, 0.18 + w * 0.12);
+    // Crack, chest punch, low thump, then the room answering.
+    s.burst(to, { type: "highpass", f: r.crack * 0.55 * v, gain: 0.95 * w, len: 0.03, attack: 0.0006 });
+    s.burst(to, { type: "lowpass", f: r.crack * 1.7 * v, to: 380, gain: 0.95 * w, len: 0.1 + w * 0.05, attack: 0.0008 });
+    s.burst(to, { f: r.body * v, to: 210, q: 0.6, gain: 1.5 * w, len: 0.17 * w + 0.05, attack: 0.002 });
+    s.tone(to, { f: (158 / w) * v, to: 37, gain: 0.8 * w, len: 0.13 + w * 0.09, attack: 0.001 });
+    s.tone(to, { f: (310 / w) * v, to: 70, wave: "triangle", gain: 0.45 * w, len: 0.07, attack: 0.001 });
+    s.burst(s.room(0.5), { type: "lowpass", f: 1900, to: 190, gain: 0.32 * w, len: r.tail, attack: 0.012, delay: 0.02 });
+    for (const [i, t] of r.clack.entries()) {
+      s.burst(s.out(0.12, 0.6), { f: i % 2 ? 2700 : 1750, q: 3.5, gain: 0.34, len: 0.035, delay: t });
+      s.tone(s.out(0.12, 0.5), { f: i % 2 ? 540 : 390, wave: "triangle", gain: 0.16, len: 0.045, delay: t });
+    }
+    if (e.tier) {
+      s.tone(to, { f: 1900 * v, to: 190, wave: "triangle", gain: 0.24, len: 0.24 });
+      for (const f of [622, 932, 1398]) s.tone(s.room(0.6), { f: f * v, to: f * 0.97, gain: 0.05, len: 0.55, attack: 0.02 });
+    }
   }
 
   handle(e: SimEvent, sim: Sim): void {
-    if (!this.ctx || this.combat.handle(e, sim)) return;
-    const to = this.out();
+    const s = this.s;
+    if (!s) return;
+    if (e.type === "shot") this.hot = 1;
+    if (this.combat.handle(e, sim)) {
+      if (e.type === "shot") s.duck(0.45, 0.32);
+      return;
+    }
+    const to = s.out();
+    const click = (f: number, d: number, g = 0.3) => { s.burst(to, { f, q: 3, gain: g, len: 0.032, delay: d }); s.tone(to, { f: f * 0.24, to: f * 0.17, wave: "triangle", gain: g * 0.5, len: 0.05, delay: d }); };
     switch (e.type) {
-      case "shot": {
-        const k = e.weapon === "breaker" ? 1.5 : e.weapon === "harrier" ? 0.75 : 1;
-        this.burst(to, { type: "lowpass", f: 5200, to: 420, gain: 0.75 * Math.min(1.1, k), len: 0.13 + k * 0.06 });
-        this.burst(to, { f: 1500, to: 300, q: 0.5, gain: 0.32, len: 0.32 * k, delay: 0.012 });
-        this.tone(to, { f: 170 / k, to: 42, gain: 0.7 * Math.min(1.2, k), len: 0.12 + k * 0.05 });
-        if (e.tier) this.tone(to, { f: 1500, to: 240, wave: "square", gain: 0.07, len: 0.16 });
-        if (e.weapon === "breaker") for (const d of [0.34, 0.5]) this.burst(to, { f: 1900, q: 2, gain: 0.28, len: 0.06, delay: d });
+      case "shot": this.shot(e, sim); break;
+      case "dry": click(3300, 0, 0.2); click(2100, 0.03, 0.12); break;
+      case "reload": {
+        if (sim.held.def.perShell) { click(1300, 0.02, 0.16); break; }
+        const l = sim.actionLen;
+        s.burst(to, { f: 1500, to: 700, gain: 0.1, len: 0.2, attack: 0.08 });
+        click(1900, 0.15 * l, 0.26); s.burst(to, { f: 900, to: 420, q: 1.5, gain: 0.2, len: 0.12, delay: 0.17 * l });
+        click(1100, 0.6 * l, 0.26); click(760, 0.64 * l, 0.42); s.tone(to, { f: 170, to: 80, gain: 0.3, len: 0.07, delay: 0.64 * l });
+        click(2300, 0.79 * l, 0.26); click(1500, 0.87 * l, 0.4);
         break;
       }
-      case "dry": this.burst(to, { f: 3200, q: 4, gain: 0.25, len: 0.03 }); break;
-      case "reload":
-        if (sim.held.def.perShell) break;
-        for (const [d, f] of [[0.2, 1500], [0.6, 1100], [0.68, 2100], [0.85, 2600]]) this.burst(to, { f, q: 2.5, gain: 0.3, len: 0.05, delay: d * sim.actionLen });
+      case "shell": click(1500, 0.0, 0.24); click(950, 0.055, 0.3); s.tone(to, { f: 190, to: 110, gain: 0.16, len: 0.05, delay: 0.055 }); break;
+      case "swap": s.burst(to, { f: 700, to: 1500, gain: 0.12, len: 0.17, attack: 0.06 }); click(1700, 0.16, 0.14); break;
+      case "impact": {
+        const o = this.at(sim, e.x, e.z, 0.5, e.y);
+        s.burst(o, { f: 2100 + Math.random() * 2200, to: 800, q: 1.2, gain: 0.5, len: 0.06 });
+        if (Math.random() < 0.22) s.tone(o, { f: 2600 + Math.random() * 1500, to: 900, gain: 0.07, len: 0.26 });
         break;
-      case "shell": this.burst(to, { f: 1700, q: 3, gain: 0.32, len: 0.05 }); this.burst(to, { f: 900, q: 3, gain: 0.2, len: 0.05, delay: 0.05 }); break;
-      case "swap": this.burst(to, { f: 900, to: 1800, gain: 0.16, len: 0.14 }); break;
-      case "impact": this.burst(this.out(0, 0.35), { f: 2600 + Math.random() * 1500, q: 2, gain: 0.2, len: 0.06 }); break;
-      case "hitmark": this.tone(to, { f: e.head ? 1900 : 1250, wave: "triangle", gain: e.kill ? 0.16 : 0.07, len: 0.05 }); if (e.kill) this.burst(to, { type: "lowpass", f: 900, to: 160, gain: 0.4, len: 0.16 }); break;
-      case "melee": this.burst(to, { f: 900, to: 2600, q: 1.5, gain: 0.2, len: 0.12 }); if (e.hit) this.burst(to, { type: "lowpass", f: 700, to: 120, gain: 0.7, len: 0.16, delay: 0.02 }); break;
-      case "kill": this.groan(sim, e.zombie.x, e.zombie.z, "die"); break;
-      case "swing": this.groan(sim, e.x, e.z, "attack"); break;
-      case "hurt": this.tone(to, { f: 130, to: 50, gain: 0.8, len: 0.25 }); this.burst(to, { type: "lowpass", f: 1000, to: 200, gain: 0.5, len: 0.2 }); break;
+      }
+      case "blood": {
+        const o = this.at(sim, e.x, e.z, 0.6, e.y);
+        s.burst(o, { type: "lowpass", f: 1300, to: 240, gain: 0.55, len: 0.09 });
+        s.burst(o, { f: 900, to: 2300, q: 2.2, gain: 0.22, len: 0.07, delay: 0.015 });
+        break;
+      }
+      case "hitmark":
+        s.tone(to, { f: e.head ? 2100 : 1350, wave: "triangle", gain: e.kill ? 0.11 : 0.055, len: 0.04 });
+        if (e.kill) { s.tone(to, { f: 128, to: 46, gain: 0.42, len: 0.14 }); if (e.head) for (const d of [0, 0.022, 0.04]) s.burst(to, { f: 2500 - d * 24000, q: 2.4, gain: 0.32, len: 0.035, delay: d }); }
+        break;
+      case "melee":
+        s.burst(to, { f: 420, to: 1700, q: 1.3, gain: 0.3, len: 0.16, attack: 0.07 });
+        if (e.hit) { s.burst(to, { type: "lowpass", f: 900, to: 130, gain: 0.95, len: 0.14, delay: 0.02 }); s.tone(to, { f: 140, to: 48, gain: 0.75, len: 0.16, delay: 0.02 }); s.burst(to, { f: 2100, q: 2, gain: 0.26, len: 0.04, delay: 0.03 }); }
+        break;
+      case "kill": {
+        if (!e.zombie.headless) this.speak(sim, e.zombie, "die");
+        const o = this.at(sim, e.zombie.x, e.zombie.z, 0.7, e.zombie.y + 0.2);
+        s.tone(o, { f: 96, to: 42, gain: 0.6, len: 0.16, delay: 0.6 });
+        s.burst(o, { type: "lowpass", f: 620, to: 150, gain: 0.5, len: 0.2, delay: 0.6 });
+        break;
+      }
+      case "swing": {
+        // A swing at a window reports the window, and crowding can nudge the attacker, so take the nearest.
+        let z: Zombie | null = null, near = 2.5;
+        for (const q of sim.zombies) { const d = Math.hypot(q.x - e.x, q.z - e.z); if (q.state !== "dead" && d < near) { near = d; z = q; } }
+        if (z) this.speak(sim, z, "attack");
+        s.burst(this.at(sim, e.x, e.z, 0.6), { f: 380, to: 1200, q: 1.2, gain: 0.35, len: 0.24, attack: 0.14, delay: 0.22 });
+        break;
+      }
+      case "hurt":
+        s.duck(0.5, 0.5);
+        s.tone(to, { f: 120, to: 40, gain: 0.95, len: 0.3 }); s.burst(to, { type: "lowpass", f: 1300, to: 170, gain: 0.7, len: 0.18 });
+        s.tone(to, { f: 2950, gain: 0.02, len: 1.1, attack: 0.05 });
+        break;
       case "board": {
-        const w = sim.map.windows[e.window], s = this.place(sim, w.x, w.z), o = this.out(s.pan, s.gain);
-        if (e.up) for (const d of [0, 0.13]) this.burst(o, { f: 1300, q: 2, gain: 0.55, len: 0.06, delay: d });
-        else { this.burst(o, { f: 900, to: 300, q: 0.7, gain: 0.9, len: 0.2 }); for (const d of [0.05, 0.11]) this.burst(o, { f: 1800, q: 1.5, gain: 0.4, len: 0.05, delay: d }); }
+        const w = sim.map.windows[e.window], o = this.at(sim, w.x, w.z, 1);
+        if (e.up) for (const d of [0, 0.12, 0.23]) { s.burst(o, { f: 1500, q: 2.2, gain: 0.5, len: 0.05, delay: d }); s.tone(o, { f: 260, to: 150, wave: "triangle", gain: 0.5, len: 0.07, delay: d }); }
+        else {
+          s.tone(o, { f: 190, to: 70, wave: "triangle", gain: 0.6, len: 0.14 });
+          for (let i = 0; i < 6; i++) s.burst(o, { f: 700 + Math.random() * 1900, q: 2.5, gain: 0.55 - i * 0.06, len: 0.04 + Math.random() * 0.03, delay: i * 0.022 + Math.random() * 0.012 });
+          s.burst(o, { type: "lowpass", f: 500, gain: 0.35, len: 0.16, delay: 0.32 });
+        }
         break;
       }
-      case "door": this.burst(to, { type: "lowpass", f: 300, gain: 0.5, len: 1.3, attack: 0.1 }); this.tone(to, { f: 74, to: 110, wave: "sawtooth", gain: 0.1, len: 1.2, attack: 0.1 }); this.burst(to, { f: 500, gain: 0.7, len: 0.2, delay: 1.25 }); break;
+      case "door":
+        s.burst(to, { type: "lowpass", f: 260, gain: 0.55, len: 1.3, attack: 0.12 });
+        s.tone(to, { f: 61, to: 88, wave: "sawtooth", gain: 0.1, len: 1.25, attack: 0.1 });
+        for (const f of [412, 655, 1130]) s.tone(s.room(0.4), { f, to: f * 1.18, wave: "sawtooth", gain: 0.012, len: 0.9, attack: 0.3, delay: 0.15 });
+        s.burst(to, { f: 420, to: 160, gain: 0.95, len: 0.26, delay: 1.25 }); s.tone(to, { f: 84, to: 40, gain: 0.7, len: 0.3, delay: 1.25 });
+        break;
       case "objective": this.cue(e.beat, to); break;
       case "trap":
-        this.burst(to, { f: e.on ? 700 : 1600, to: e.on ? 2600 : 200, q: 1.4, gain: 0.4, len: 0.35 });
-        if (e.on) for (let i = 0; i < 14; i++) this.burst(to, { type: "highpass", f: 2400 + Math.random() * 2600, gain: 0.12, len: 0.12 + Math.random() * 0.2, delay: 0.2 + i * 0.4 });
+        s.burst(to, { f: e.on ? 700 : 1600, to: e.on ? 2600 : 200, q: 1.4, gain: 0.4, len: 0.35 });
+        if (e.on) for (let i = 0; i < 14; i++) s.burst(to, { type: "highpass", f: 2400 + Math.random() * 2600, gain: 0.12, len: 0.12 + Math.random() * 0.2, delay: 0.2 + i * 0.4 });
         break;
-      case "escaped": for (const [i, f] of [196, 247, 294, 392, 494].entries()) this.tone(to, { f, wave: "triangle", gain: 0.16, len: 4, attack: 0.5, delay: i * 0.4 }); break;
-      case "buy": for (const [i, f] of [523, 784].entries()) this.tone(to, { f, wave: "triangle", gain: 0.16, len: 0.18, delay: i * 0.07 }); break;
-      case "denied": this.tone(to, { f: 160, to: 120, wave: "square", gain: 0.09, len: 0.18 }); break;
-      case "perk": for (const [i, f] of [196, 294, 392, 587].entries()) this.tone(to, { f, wave: "triangle", gain: 0.2, len: 0.7, delay: 0.1 + i * 0.09 }); break;
-      case "upgrade": for (let i = 0; i < 6; i++) this.tone(to, { f: 220 * Math.pow(1.335, i), wave: "sine", gain: 0.16, len: 0.6, delay: i * 0.07 }); break;
-      case "drop": for (const [i, f] of [392, 494, 587, 784].entries()) this.tone(to, { f, gain: 0.22, len: 0.8, delay: i * 0.06 }); if (e.drop === "flare") this.burst(to, { type: "lowpass", f: 900, to: 50, gain: 1, len: 1.6 }); break;
-      case "revive": this.tone(to, { f: 98, to: 392, gain: 0.5, len: 1.1, attack: 0.2 }); break;
-      case "tide": this.horn(e.tide); break;
-      case "ebb": for (const [i, f] of [220, 277, 330].entries()) this.tone(to, { f, wave: "triangle", gain: 0.13, len: 2.4, attack: 0.3, delay: i * 0.22 }); break;
-      case "death": this.tone(to, { f: 110, to: 30, wave: "sawtooth", gain: 0.3, len: 2.6 }); this.burst(to, { type: "lowpass", f: 400, to: 60, gain: 0.8, len: 2.2 }); break;
+      case "escaped": for (const [i, f] of [196, 247, 294, 392, 494].entries()) s.tone(to, { f, wave: "triangle", gain: 0.16, len: 4, attack: 0.5, delay: i * 0.4 }); break;
+      case "buy": click(1400, 0, 0.22); for (const [i, f] of [440, 659].entries()) s.tone(s.room(0.4), { f, wave: "triangle", gain: 0.13, len: 0.24, delay: 0.05 + i * 0.075 }); break;
+      case "denied": for (const d of [0, 0.11]) s.tone(to, { f: 146, to: 118, wave: "triangle", gain: 0.24, len: 0.09, delay: d }); break;
+      case "perk": this.score.sting([146.8, 220, 293.7, 440], 0.1, 1.3); s.burst(to, { f: 700, to: 2600, q: 1.5, gain: 0.12, len: 0.6, attack: 0.3 }); break;
+      case "upgrade": s.burst(to, { type: "lowpass", f: 200, to: 3800, gain: 0.35, len: 0.8, attack: 0.65 }); this.score.sting([146.8, 233, 311, 466, 622, 932], 0.075, 1.6); s.tone(to, { f: 70, to: 35, gain: 0.7, len: 0.7, delay: 0.45 }); break;
+      case "drop":
+        this.score.sting([293.7, 349.2, 440, 587.3], 0.055, 1);
+        if (e.drop === "flare") { s.duck(0.8, 1.2); s.burst(to, { type: "lowpass", f: 2400, to: 45, gain: 1.2, len: 1.9 }); s.tone(to, { f: 88, to: 24, gain: 1, len: 1.5 }); }
+        break;
+      case "revive": s.tone(to, { f: 73, to: 294, gain: 0.45, len: 1.2, attack: 0.3 }); this.score.sting([220, 293.7, 440], 0.16, 1.4); break;
+      case "tide": this.horn(e.tide); this.score.wave(true); break;
+      case "ebb": this.score.wave(false); this.score.sting([146.8, 174.6, 220, 261.6], 0.34, 3.2); break;
+      case "death": s.duck(0.7, 2.5); s.tone(to, { f: 98, to: 24, wave: "triangle", gain: 0.7, len: 2.8 }); s.burst(to, { type: "lowpass", f: 700, to: 45, gain: 0.8, len: 2.4 }); this.score.wave(false); break;
     }
   }
 
@@ -265,35 +263,45 @@ export class Audio {
 
   /** The station foghorn announces each tide. */
   private horn(tide: number): void {
-    const to = this.out(0, 0.7);
-    for (const f of [58, 87.5, 117]) this.tone(to, { f, to: f * 0.96, wave: "sawtooth", gain: 0.16, len: 2.8, attack: 0.35 });
-    if (tide >= 8) this.tone(to, { f: 174, to: 185, wave: "sawtooth", gain: 0.06, len: 2.4, attack: 0.8 });
-    this.burst(to, { type: "lowpass", f: 300, gain: 0.25, len: 2.8, attack: 0.3 });
+    const s = this.s!, to = s.room(0.8, 0.85), len = 3.1;
+    for (const [f, g] of [[55, 0.3], [55.6, 0.22], [82.4, 0.16], [110.6, 0.1], [165, 0.05]]) s.tone(to, { f: f * 0.93, to: f, wave: "sawtooth", gain: g * 0.55, len, attack: 0.3 });
+    if (tide >= 8) for (const f of [116.5, 174.6]) s.tone(to, { f, to: f * 1.03, wave: "sawtooth", gain: 0.05, len: 2.6, attack: 0.9 });
+    s.burst(to, { type: "lowpass", f: 380, gain: 0.3, len, attack: 0.3 });
+    s.tone(to, { f: 55 * 0.8, to: 30, wave: "sawtooth", gain: 0.12, len: 0.7, attack: 0.05, delay: len - 0.1 });
   }
 
   update(dt: number, sim: Sim, playing: boolean): void {
-    if (!this.ctx || !this.drone) return;
-    const p = sim.player, t = this.ctx.currentTime;
-    const near = playing ? sim.zombies.filter((z) => z.state !== "dead" && Math.hypot(z.x - p.x, z.z - p.z) < 9).length : 0;
-    const tension = Math.min(1, near / 9 + (playing ? 1 - p.hp / sim.maxHp : 0) * 0.5);
-    this.drone.gain.gain.setTargetAtTime(0.045 + tension * 0.06, t, 1.2);
-    this.drone.filter.frequency.setTargetAtTime(150 + tension * 520, t, 1.2);
+    const s = this.s;
+    if (!s) return;
+    const p = sim.player;
+    s.listen(p.x, p.y + 1.6, p.z, p.yaw);
+    let near = 0;
+    if (playing) for (const z of sim.zombies) if (z.state !== "dead") { const d = Math.hypot(z.x - p.x, z.z - p.z); near += d < 3 ? 1.6 : d < 7 ? 1 : d < 14 ? 0.4 : 0.1; }
+    this.hot = Math.max(0, this.hot - dt * 0.22);
+    const want = playing ? Math.min(1, near / 10 + (1 - p.hp / sim.maxHp) * 0.35 + this.hot * 0.18) : 0;
+    // Tension climbs quickly and lets go slowly, so the music does not flicker.
+    this.tension += (want - this.tension) * (1 - Math.exp(-dt * (want > this.tension ? 0.9 : 0.28)));
+    this.score.update(this.tension, playing && !p.dead, sim.furyT > 0);
+    this.storm.update(dt);
     if (!playing || p.dead) return;
-    this.combat.update(dt, sim, this.music);
+    this.combat.update(dt, sim, s.music);
     this.beat -= dt;
     if (p.hp < sim.maxHp * 0.5 && this.beat <= 0) {
-      this.beat = 0.75;
-      const to = this.out(0, 0.8);
-      this.tone(to, { f: 62, to: 40, gain: 0.7, len: 0.13 });
-      this.tone(to, { f: 55, to: 36, gain: 0.5, len: 0.13, delay: 0.19 });
+      this.beat = 0.55 + (p.hp / sim.maxHp) * 0.5;
+      s.tone(s.out(), { f: 58, to: 36, gain: 0.75, len: 0.14 });
+      s.tone(s.out(), { f: 50, to: 32, gain: 0.5, len: 0.14, delay: 0.17 });
     }
     this.stepLen -= p.moving * dt;
-    if (p.moving > 0.8 && this.stepLen <= 0) { this.stepLen = p.sprinting ? 2.1 : 1.65; this.step(p.sprinting ? 0.38 : 0.24); }
+    if (p.moving > 0.8 && this.stepLen <= 0) { this.stepLen = p.sprinting ? 2.1 : 1.65; this.foot = -this.foot; this.step(p.sprinting ? 0.26 : 0.16, s.out(this.foot * 0.14)); }
     this.groanIn -= dt;
     if (this.groanIn <= 0) {
-      this.groanIn = 0.9 + Math.random() * 2.4;
-      const awake = sim.zombies.filter((z) => z.state !== "dead");
-      if (awake.length) { const z = awake[Math.floor(Math.random() * awake.length)]; this.groan(sim, z.x, z.z, z.gait === "sprint" ? "sprint" : "idle"); }
+      const now = s.now, awake = sim.zombies.filter((z) => z.state !== "dead" && (this.spoke.get(z.id) ?? 0) < now - 1.2);
+      this.groanIn = (0.5 + Math.random() * 1.7) / (1 + awake.length * 0.05);
+      // Nearer zombies speak more often, which also warns of one behind the player.
+      let best: Zombie | null = null, score = 0;
+      for (const z of awake) { const k = Math.random() / (2 + Math.hypot(z.x - p.x, z.z - p.z)); if (k > score) { score = k; best = z; } }
+      if (best) this.speak(sim, best, best.state === "rise" ? "rise" : best.gait === "sprint" ? "sprint" : "idle");
+      if (this.spoke.size > 80) for (const [id, t] of this.spoke) if (t < now - 10) this.spoke.delete(id);
     }
   }
 }

@@ -3,7 +3,7 @@ import { BOSS, FOES, SWELL } from "../sim/balance";
 import type { Shell } from "../sim/hazards";
 import { groundAt } from "../sim/map";
 import type { Sim, SimEvent, Zombie } from "../sim/sim";
-import { TIER_GLOW } from "./arsenal";
+import { TIER_GLOW } from "./kit";
 import type { Baker } from "./bake";
 import { Foes } from "./foes";
 import type { Fx } from "./fx";

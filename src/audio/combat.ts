@@ -1,9 +1,8 @@
 import type { FoeKind, WeaponId } from "../sim/balance";
 import type { Move } from "../sim/foes";
 import type { Sim, SimEvent } from "../sim/sim";
+import type { Burst, Tone } from "./synth";
 
-export interface Burst { type?: BiquadFilterType; f: number; to?: number; q?: number; gain: number; len: number; attack?: number; delay?: number }
-export interface Tone { f: number; to?: number; wave?: OscillatorType; gain: number; len: number; attack?: number; delay?: number }
 /** The parts of `Audio` this file plays through. */
 interface Desk {
   out(pan?: number, gain?: number): AudioNode;
@@ -17,22 +16,10 @@ export class CombatAudio {
   private beat = 0;
   constructor(private readonly desk: Desk) {}
 
+  /** The guns that do not sound like ordinary firearms. */
   private shot(id: WeaponId, tier: number): boolean {
     const d = this.desk, to = d.out();
-    if (id === "longwatch") {
-      d.burst(to, { type: "lowpass", f: 7000, to: 300, gain: 1, len: 0.2 });
-      d.tone(to, { f: 130, to: 34, gain: 0.95, len: 0.26 });
-      d.burst(to, { f: 900, to: 180, q: 0.4, gain: 0.42, len: 1.1, delay: 0.03 });
-      for (const [t, f] of [[0.38, 2300], [0.5, 1500], [0.66, 2600]]) d.burst(to, { f, q: 3, gain: 0.26, len: 0.05, delay: t });
-    } else if (id === "halyard") {
-      d.burst(to, { type: "lowpass", f: 6200, to: 600, gain: 0.7, len: 0.11 });
-      d.burst(to, { f: 2100, to: 500, q: 0.6, gain: 0.3, len: 0.24, delay: 0.01 });
-      d.tone(to, { f: 210, to: 55, gain: 0.55, len: 0.11 });
-    } else if (id === "capstan") {
-      d.burst(to, { type: "lowpass", f: 3600, to: 300, gain: 0.85, len: 0.14 });
-      d.tone(to, { f: 118, to: 38, gain: 0.85, len: 0.14 });
-      d.burst(to, { f: 3100, q: 5, gain: 0.11, len: 0.03, delay: 0.045 });
-    } else if (id === "petrel") {
+    if (id === "petrel") {
       d.tone(to, { f: 240, to: 48, gain: 0.95, len: 0.22 });
       d.burst(to, { type: "lowpass", f: 1500, to: 200, gain: 0.8, len: 0.2 });
       d.burst(to, { type: "highpass", f: 2600, to: 5200, gain: 0.13, len: 0.55, attack: 0.05, delay: 0.04 });

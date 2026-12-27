@@ -1,26 +1,29 @@
 import * as THREE from "three";
 import type { Tier, WeaponId } from "../sim/balance";
-import { mats, profile, tube, type GunModel } from "./guns";
-
-/** Trim and muzzle colour of each upgrade: brass, sea light, phosphor, ember. */
-export const TIER_GLOW = [0xffb268, 0x38e0e8, 0x9dff5a, 0xff8a2c] as const;
+import type { GunModel, GunSpec } from "./guns";
+import { finish, TIER_GLOW } from "./kit";
 
 export type ArsenalId = Exclude<WeaponId, "warden" | "harrier" | "breaker">;
-export const ARSENAL_HIP: Record<ArsenalId, [number, number, number]> = {
-  longwatch: [0.135, -0.15, -0.34], halyard: [0.135, -0.15, -0.36], capstan: [0.15, -0.17, -0.34], petrel: [0.145, -0.15, -0.36], stormglass: [0.14, -0.15, -0.38],
-};
-export const ARSENAL_AIM: Record<ArsenalId, number> = { longwatch: -0.36, halyard: -0.42, capstan: -0.42, petrel: -0.42, stormglass: -0.42 };
-export const isArsenal = (id: WeaponId): id is ArsenalId => id in ARSENAL_AIM;
 
-export function arsenalModel(id: ArsenalId, tier: Tier): GunModel {
-  const m = mats(tier), group = new THREE.Group(), mag = new THREE.Group(), slide = new THREE.Group();
-  group.add(mag, slide);
+const mats = (tier: Tier) => ({
+  steel: finish("blued", tier), worn: finish("steel", tier), wood: finish("walnut", tier), dark: finish("black", tier),
+  trim: tier ? new THREE.MeshStandardMaterial({ color: new THREE.Color(TIER_GLOW[tier]).multiplyScalar(0.3), emissive: TIER_GLOW[tier], emissiveIntensity: 1.1 }) : finish("brass", tier),
+});
+
+/** Side profile in (forward, up) metres, extruded to `w` wide with a small bevel. */
+function profile(pts: [number, number][], w: number, bevel = 0.004): THREE.BufferGeometry {
+  const s = new THREE.Shape(pts.map(([f, u]) => new THREE.Vector2(f, u)));
+  const g = new THREE.ExtrudeGeometry(s, { depth: w - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 6 });
+  return g.translate(0, 0, -(w - bevel * 2) / 2).rotateY(Math.PI / 2);
+}
+const tube = (r: number, l: number, z: number, y: number, seg = 16) => new THREE.CylinderGeometry(r, r, l, seg).rotateX(Math.PI / 2).translate(0, y, z);
+
+function build(id: ArsenalId, tier: Tier, { group, mag, slide }: GunModel): void {
+  const m = mats(tier);
   const add = (g: THREE.BufferGeometry, mat: THREE.Material, to: THREE.Object3D = group) => { const o = new THREE.Mesh(g, mat); to.add(o); return o; };
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, to?: THREE.Object3D) => add(new THREE.BoxGeometry(w, h, d).translate(x, y, z), mat, to);
   const ring = (r: number, t: number, y: number, z: number, mat: THREE.Material, to?: THREE.Object3D) => add(new THREE.TorusGeometry(r, t, 8, 22).translate(0, y, z), mat, to);
   const guard = (y: number, z: number) => add(new THREE.TorusGeometry(0.025, 0.004, 6, 16).rotateY(Math.PI / 2).translate(0, y, z), m.steel);
-  const out = (muzzle: number, y: number, sight: number, support: [number, number, number]): GunModel =>
-    ({ group, mag, slide, sight, muzzle: new THREE.Vector3(0, y, -muzzle), support: new THREE.Vector3(...support) });
 
   if (id === "longwatch") {
     // Full-length stock under a slim barrel, with a brass spotting scope.
@@ -45,7 +48,7 @@ export function arsenalModel(id: ArsenalId, tier: Tier): GunModel {
     add(tube(0.012, 0.1, 0.035, 0.044), m.worn, slide);
     box(0.024, 0.06, 0.07, 0, -0.04, -0.03, m.steel, mag);
     guard(-0.036, 0.055);
-    return out(0.82, 0.04, 0.092, [0, -0.02, -0.33]);
+    return;
   }
   if (id === "halyard") {
     add(profile([[-0.12, 0.0], [0.15, 0.0], [0.155, 0.056], [-0.11, 0.06]], 0.04), m.steel);
@@ -62,7 +65,7 @@ export function arsenalModel(id: ArsenalId, tier: Tier): GunModel {
     box(0.016, 0.012, 0.024, 0.026, 0.044, -0.01, m.worn, slide);
     if (tier) box(0.043, 0.005, 0.22, 0, 0.012, -0.02, m.trim);
     guard(-0.012, 0.022);
-    return out(0.54, 0.032, 0.112, [0, -0.004, -0.27]);
+    return;
   }
   if (id === "capstan") {
     add(profile([[-0.12, -0.01], [0.17, -0.01], [0.18, 0.05], [0.12, 0.068], [-0.11, 0.068]], 0.058, 0.006), m.steel);
@@ -84,7 +87,7 @@ export function arsenalModel(id: ArsenalId, tier: Tier): GunModel {
     for (const x of [-0.011, 0.011]) box(0.006, 0.036, 0.01, x, 0.096, 0.075, m.dark);
     if (tier) for (const s of [-1, 1]) box(0.003, 0.006, 0.24, s * 0.0305, 0.03, -0.03, m.trim);
     guard(-0.022, 0.02);
-    return out(0.63, 0.036, 0.112, [0, -0.02, -0.24]);
+    return;
   }
   if (id === "petrel") {
     // A break-open flare gun grown to shoulder size, with spare shells along the stock.
@@ -103,10 +106,10 @@ export function arsenalModel(id: ArsenalId, tier: Tier): GunModel {
     box(0.03, 0.02, 0.004, 0, 0.08, 0.0, m.dark);
     box(0.005, 0.016, 0.006, 0, 0.077, -0.4, m.trim);
     guard(-0.042, 0.01);
-    return out(0.46, 0.03, 0.094, [0, -0.035, -0.24]);
+    return;
   }
   // Stormglass: a lightning rod in a glass bulb, held in a brass cradle.
-  const brass = new THREE.MeshStandardMaterial({ color: 0x9a7436, roughness: 0.32, metalness: 0.85 });
+  const brass = finish("brass", tier);
   const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(tier ? TIER_GLOW[tier] : 0x7fb4ff).multiplyScalar(2.2) });
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fc4d8, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.2, depthWrite: false });
   add(profile([[-0.1, -0.012], [0.12, -0.012], [0.13, 0.02], [-0.09, 0.05]], 0.046, 0.007), m.steel);
@@ -128,5 +131,28 @@ export function arsenalModel(id: ArsenalId, tier: Tier): GunModel {
   for (const x of [-0.011, 0.011]) box(0.005, 0.04, 0.008, x, 0.078, 0.05, brass);
   box(0.005, 0.02, 0.006, 0, 0.098, -0.31, m.trim);
   guard(-0.024, 0.0);
-  return out(0.44, 0.05, 0.106, [0, -0.012, -0.17]);
 }
+
+const spec = (id: ArsenalId, s: Omit<GunSpec, "build" | "hold">): GunSpec => ({ ...s, hold: "fore", build: (k, m) => build(id, k.tier, m) });
+export const ARSENAL: Record<ArsenalId, GunSpec> = {
+  longwatch: spec("longwatch", {
+    muzzle: [0, 0.04, -0.82], sight: 0.092, eject: [0.026, 0.046, 0.0], hip: [0.12, -0.15, -0.34], aimZ: -0.36,
+    grip: [0, -0.03, 0.105], lean: 0.8, support: [0, 0.008, -0.33], action: "hand", travel: 0.085,
+  }),
+  halyard: spec("halyard", {
+    muzzle: [0, 0.032, -0.54], sight: 0.112, eject: [0.026, 0.044, -0.01], hip: [0.118, -0.145, -0.29], aimZ: -0.26,
+    grip: [0, -0.05, 0.084], lean: 0.4, support: [0, 0.026, -0.27], action: "bolt", travel: 0.034,
+  }),
+  capstan: spec("capstan", {
+    muzzle: [0, 0.036, -0.63], sight: 0.112, eject: [0.038, 0.04, 0.0], hip: [0.132, -0.162, -0.28], aimZ: -0.28,
+    grip: [0, -0.054, 0.09], lean: 0.35, support: [0, 0.03, -0.24], action: "bolt", travel: 0.034,
+  }),
+  petrel: spec("petrel", {
+    muzzle: [0, 0.03, -0.46], sight: 0.094, eject: null, hip: [0.128, -0.145, -0.29], aimZ: -0.28,
+    grip: [0, -0.02, 0.085], lean: 0.8, support: [0, -0.012, -0.24], action: "bolt", travel: 0.02,
+  }),
+  stormglass: spec("stormglass", {
+    muzzle: [0, 0.05, -0.44], sight: 0.106, eject: null, hip: [0.123, -0.145, -0.3], aimZ: -0.28,
+    grip: [0, -0.054, 0.07], lean: 0.35, support: [0, 0.034, -0.2], action: "bolt", travel: 0.034,
+  }),
+};
