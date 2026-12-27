@@ -23,7 +23,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   { id: "harrier", name: "Long Burst", text: "Kill 150 with the Harrier", goal: 150, at: (c) => c.by.harrier ?? 0 },
   { id: "strike", name: "Out of Bullets", text: "Kill 20 by striking in one run", goal: 20, at: (c) => c.run.by.strike ?? 0 },
   { id: "boards", name: "Boarded Up", text: "Put back 150 boards", goal: 150, at: (c) => c.totals.boards, reward: { reticle: "bracket" } },
-  { id: "clean", name: "Not a Scratch", text: "Finish tide 4 or later without being hurt in it", goal: 4, at: (c) => c.run.clean, reward: { colour: "bone" } },
+  { id: "clean", name: "Not a Scratch", text: "Finish tide 4 or later without being hurt in it", goal: 1, at: (c) => (c.run.clean >= 4 ? 1 : 0), reward: { colour: "bone" } },
   { id: "sidearm", name: "Sidearm Only", text: "Finish tide 5 having fired only the Warden", goal: 5, at: (c) => (c.run.fired.length === 1 && c.run.fired[0] === "warden" ? finished(c) : 0) },
   { id: "perks", name: "Full Set", text: "Carry three perks at once", goal: 3, at: (c) => c.sim?.player.perks.length ?? 0 },
   { id: "doors", name: "Open House", text: "Pay to open every door in one run", goal: 1, at: (c) => (c.sim && c.run.doors >= c.sim.map.doors.length ? 1 : 0) },

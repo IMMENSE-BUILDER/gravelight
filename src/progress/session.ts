@@ -29,6 +29,7 @@ export class Session {
 
   constructor(private readonly store: Storage, private readonly now: () => number = Date.now) {
     this.profile = readProfile(store.get(PROFILE), store.get(OLD_BEST));
+    this.check(null);
   }
 
   persist(): void { this.blocked = !this.store.set(PROFILE, this.profile); }

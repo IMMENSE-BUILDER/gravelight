@@ -77,6 +77,8 @@ export class View {
   private menuT = 0;
   private readonly light = { r: 0, g: 0, b: 0 };
   shakeScale = 1;
+  /** Turns off camera drift, bob and field-of-view kicks. */
+  still = false;
   fov = 75;
 
   constructor(host: HTMLElement, sim: Sim) {
@@ -187,14 +189,14 @@ export class View {
     if (playing) {
       if (p.dead) this.death = Math.min(1, this.death + dt * 1.1);
       const d = this.death * this.death;
-      const bob = Math.abs(Math.cos(this.bobT)) * 0.03 * Math.min(1, p.moving / 4) * (1 - p.ads * 0.8) * this.shakeScale;
+      const bob = Math.abs(Math.cos(this.bobT)) * 0.03 * Math.min(1, p.moving / 4) * (1 - p.ads * 0.8) * (this.still ? 0 : this.shakeScale);
       cam.position.set(this.px + (p.x - this.px) * alpha, PLAYER.eye - bob - d * 1.25, this.pz + (p.z - this.pz) * alpha);
-      cam.rotation.set(pitch + p.recoil + Math.sin(time * 71) * s, yaw + Math.sin(time * 59) * s, Math.sin(time * 47) * s + d * 1.1, "YXZ");
+      cam.rotation.set(pitch + p.recoil + Math.sin(time * 71) * s, yaw + Math.sin(time * 59) * s, Math.sin(time * 47) * s + (this.still ? 0 : d * 1.1), "YXZ");
       const zoom = 1 + (sim.held.def.zoom - 1) * p.ads;
-      const fov = this.fov / zoom + (p.sprinting ? 3 : 0);
+      const fov = this.fov / zoom + (p.sprinting && !this.still ? 3 : 0);
       if (Math.abs(cam.fov - fov) > 0.02) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 14); cam.updateProjectionMatrix(); }
     } else {
-      this.menuT += dt;
+      if (!this.still) this.menuT += dt;
       cam.position.set(-6.6, 1.75, 4.6);
       cam.rotation.set(-0.03 + Math.sin(this.menuT * 0.3) * 0.01, -0.72 + Math.sin(this.menuT * 0.12) * 0.16, 0, "YXZ");
       if (cam.fov !== 62) { cam.fov = 62; cam.updateProjectionMatrix(); }
