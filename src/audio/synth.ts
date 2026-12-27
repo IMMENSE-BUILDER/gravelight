@@ -140,7 +140,7 @@ export class Synth {
 
   burst(to: AudioNode, b: Burst): void {
     const c = this.ctx, at = c.currentTime + (b.delay ?? 0), s = c.createBufferSource(), f = c.createBiquadFilter();
-    s.buffer = this.noise;
+    s.buffer = this.noise; s.loop = true;
     f.type = b.type ?? "bandpass";
     f.frequency.setValueAtTime(b.f, at);
     if (b.to) f.frequency.exponentialRampToValueAtTime(b.to, at + b.len);
