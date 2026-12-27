@@ -731,7 +731,8 @@ export class Sim {
     for (const door of this.map.doors) if (!this.openDoors.has(door.id)) consider(door.x, door.z, 2, { kind: "door", door });
     for (const task of [...this.objectives.tasks(), ...(this.objectives.powered ? this.traps.tasks() : [])])
       if (clearLine(p.x, p.y + 1.2, p.z, task.x, p.y + 1.2, task.z, this.map.solids)) consider(task.x, task.z, task.range, { kind: "task", task });
-    for (const station of this.map.stations) consider(station.x, station.z, 2.1, { kind: "station", station });
+    for (const station of this.map.stations)
+      if (clearLine(p.x, p.y + PLAYER.eye, p.z, station.x + station.nx * 0.8, p.y + PLAYER.eye, station.z + station.nz * 0.8, this.map.solids)) consider(station.x, station.z, 2.1, { kind: "station", station });
     for (const barrier of this.barriers)
       if (barrier.boards < ZOMBIE.boards) consider(barrier.def.x, barrier.def.z, 1.7, { kind: "window", barrier });
     return best;

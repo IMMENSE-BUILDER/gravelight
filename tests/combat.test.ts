@@ -4,6 +4,7 @@ import {
   type FoeKind, type Tier, type WeaponId,
 } from "../src/sim/balance";
 import { begin } from "../src/sim/foes";
+import { groundAt } from "../src/sim/map";
 import { idleInput, Sim, type SimEvent, type SimInput } from "../src/sim/sim";
 import { Veteran, planFor } from "../src/sim/veteran";
 
@@ -340,4 +341,21 @@ it("replays identically with specials, hazards and a boss in play", () => {
     return JSON.stringify([s.player, s.zombies.map((z) => [z.id, z.kind, z.x, z.z, z.hp]), s.hazards.fires]);
   };
   expect(play()).toBe(play());
+});
+
+describe("wall stations", () => {
+  it("sell from their own side of the wall only", () => {
+    const s = new Sim(1);
+    s.rest = 1e9;
+    for (const d of s.map.stations) {
+      const offers = (side: number) => {
+        Object.assign(s.player, { x: d.x + d.nx * side, z: d.z + d.nz * side, vx: 0, vz: 0, points: 50000 });
+        s.player.y = groundAt(s.map, s.player.x, s.player.z);
+        const t = s["findTarget"].call(Object.assign(s, { player: { ...s.player, yaw: Math.atan2(d.nx * side, d.nz * side) } }));
+        return t?.kind === "station" && t.station === d;
+      };
+      expect(offers(1.2), JSON.stringify(d)).toBe(true);
+      expect(offers(-1.2), JSON.stringify(d)).toBe(false);
+    }
+  });
 });
