@@ -79,7 +79,7 @@ function build(id: ArsenalId, tier: Tier, { group, mag, slide }: GunModel): void
       add(new THREE.CylinderGeometry(0.02, 0.02, 0.008, 16).rotateZ(Math.PI / 2).translate(s * 0.034, -0.082, -0.05), m.trim, mag);
       for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; add(new THREE.BoxGeometry(0.005, 0.05, 0.009).translate(0, 0.042, 0).rotateX(a).translate(s * 0.033, -0.082, -0.05), m.worn, mag); }
     }
-    add(profile([[0.03, 0.068], [0.03, 0.11], [0.14, 0.118], [0.145, 0.106], [0.045, 0.098], [0.045, 0.068]], 0.02, 0.005), m.wood);
+    add(profile([[0.03, 0.06], [0.03, 0.084], [0.14, 0.09], [0.145, 0.08], [0.045, 0.074], [0.045, 0.06]], 0.02, 0.005), m.wood);
     add(profile([[-0.11, 0.054], [-0.16, 0.046], [-0.33, 0.03], [-0.335, -0.1], [-0.29, -0.1], [-0.17, -0.01], [-0.11, -0.004]], 0.046, 0.01), m.wood);
     add(profile([[-0.05, -0.006], [-0.095, -0.004], [-0.125, -0.1], [-0.08, -0.108]], 0.034, 0.008), m.wood);
     box(0.02, 0.014, 0.05, 0.038, 0.04, 0.0, m.worn, slide);
@@ -97,14 +97,17 @@ function build(id: ArsenalId, tier: Tier, { group, mag, slide }: GunModel): void
     add(tube(0.037, 0.3, -0.255, 0.03, 26), m.steel, slide);
     for (const z of [-0.12, -0.28, -0.42]) ring(0.037, 0.006, 0.03, z, z === -0.42 ? m.trim : m.worn, slide);
     add(profile([[-0.06, -0.02], [0.1, -0.02], [0.105, 0.05], [0.06, 0.066], [-0.05, 0.05]], 0.05, 0.007), m.steel);
-    add(profile([[0.12, -0.012], [0.36, -0.012], [0.35, -0.036], [0.12, -0.044]], 0.04, 0.01), m.wood);
+    add(profile([[0.12, -0.012], [0.36, -0.012], [0.35, -0.036], [0.12, -0.044]], 0.04, 0.01), m.wood, slide);
     add(profile([[-0.05, 0.036], [-0.1, 0.02], [-0.3, 0.0], [-0.305, -0.12], [-0.26, -0.115], [-0.11, -0.04], [-0.05, -0.022]], 0.042, 0.01), m.wood);
     for (let i = 0; i < 3; i++) {
       add(new THREE.CylinderGeometry(0.015, 0.015, 0.05, 14).translate(0.032, -0.018 - i * 0.012, 0.15 + i * 0.038), m.trim);
       add(new THREE.CylinderGeometry(0.0155, 0.0155, 0.014, 14).translate(0.032, -0.044 - i * 0.012, 0.15 + i * 0.038), m.worn);
     }
-    box(0.03, 0.02, 0.004, 0, 0.08, 0.0, m.dark);
-    box(0.005, 0.016, 0.006, 0, 0.077, -0.4, m.trim);
+    for (const x of [-0.0105, 0.0105]) box(0.009, 0.03, 0.006, x, 0.079, 0.0, m.dark);
+    box(0.005, 0.03, 0.006, 0, 0.079, -0.4, m.trim, slide);
+    add(new THREE.CylinderGeometry(0.029, 0.029, 0.065, 20).rotateX(Math.PI / 2), finish("paint", tier), mag);
+    add(new THREE.CylinderGeometry(0.031, 0.031, 0.016, 20).rotateX(Math.PI / 2).translate(0, 0, 0.036), finish("brass", tier), mag);
+    mag.visible = false;
     guard(-0.042, 0.01);
     return;
   }
@@ -128,7 +131,7 @@ function build(id: ArsenalId, tier: Tier, { group, mag, slide }: GunModel): void
   for (const y of [-0.014, -0.086]) add(new THREE.CylinderGeometry(0.025, 0.025, 0.01, 18).translate(0, y, -0.05), brass, mag);
   add(profile([[-0.09, 0.046], [-0.14, 0.03], [-0.32, 0.0], [-0.325, -0.1], [-0.28, -0.1], [-0.14, -0.012], [-0.09, -0.01]], 0.036, 0.009), m.wood);
   add(profile([[-0.03, -0.01], [-0.07, -0.008], [-0.105, -0.1], [-0.06, -0.106]], 0.032, 0.008), m.wood);
-  for (const x of [-0.011, 0.011]) box(0.005, 0.04, 0.008, x, 0.078, 0.05, brass);
+  for (const x of [-0.011, 0.011]) box(0.005, 0.05, 0.008, x, 0.083, 0.05, brass);
   box(0.005, 0.02, 0.006, 0, 0.098, -0.31, m.trim);
   guard(-0.024, 0.0);
 }
@@ -137,7 +140,7 @@ const spec = (id: ArsenalId, s: Omit<GunSpec, "build" | "hold">): GunSpec => ({ 
 export const ARSENAL: Record<ArsenalId, GunSpec> = {
   longwatch: spec("longwatch", {
     muzzle: [0, 0.04, -0.82], sight: 0.092, eject: [0.026, 0.046, 0.0], hip: [0.12, -0.15, -0.34], aimZ: -0.36,
-    grip: [0, -0.03, 0.105], lean: 0.8, support: [0, 0.008, -0.33], action: "hand", travel: 0.085,
+    grip: [0, -0.03, 0.105], lean: 0.8, support: [0, 0.008, -0.33], mag: [0.004, -0.07, 0.005], action: "hand", travel: 0.085,
   }),
   halyard: spec("halyard", {
     muzzle: [0, 0.032, -0.54], sight: 0.112, eject: [0.026, 0.044, -0.01], hip: [0.118, -0.145, -0.29], aimZ: -0.26,
@@ -150,9 +153,10 @@ export const ARSENAL: Record<ArsenalId, GunSpec> = {
   petrel: spec("petrel", {
     muzzle: [0, 0.03, -0.46], sight: 0.094, eject: null, hip: [0.128, -0.145, -0.29], aimZ: -0.28,
     grip: [0, -0.02, 0.085], lean: 0.8, support: [0, -0.012, -0.24], action: "bolt", travel: 0.02,
+    breech: { hinge: [0, -0.02, -0.17], tilt: 0.6, load: [0, 0.066, -0.13] },
   }),
   stormglass: spec("stormglass", {
     muzzle: [0, 0.05, -0.44], sight: 0.106, eject: null, hip: [0.123, -0.145, -0.3], aimZ: -0.28,
-    grip: [0, -0.054, 0.07], lean: 0.35, support: [0, 0.034, -0.2], action: "bolt", travel: 0.034,
+    grip: [0, -0.054, 0.07], lean: 0.35, support: [0, 0.02, -0.2], mag: [0.004, -0.062, -0.012], action: "bolt", travel: 0.034,
   }),
 };

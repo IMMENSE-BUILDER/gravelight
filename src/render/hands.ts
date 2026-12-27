@@ -112,6 +112,7 @@ export class Hands {
   private sprint = 0;
   private strafe = 0;
   private land = 0;
+  private tip = 0;
   private lx = 0;
   private lz = 0;
   private flashT = 0;
@@ -236,6 +237,16 @@ export class Hands {
     m.mag.position.set(0, -magOut * 0.26, magOut * 0.05);
     m.mag.rotation.x = magOut * 0.25;
     m.mag.visible = magIn;
+    const b = spec.breech, load = sim.action === "reload" ? 1 : 0;
+    this.tip += (load - this.tip) * Math.min(1, dt * 14);
+    if (b) {
+      const t = -b.tilt * this.tip, c = Math.cos(t), s = Math.sin(t), [, hy, hz] = b.hinge;
+      m.slide.rotation.x = t;
+      m.slide.position.set(0, hy - hy * c + hz * s, hz - hy * s - hz * c + slide * spec.travel * (1 - this.tip));
+      m.mag.visible = load > 0 && k < 0.62;
+      m.mag.rotation.x = -b.tilt * open;
+      m.mag.position.set(b.load[0], b.load[1] - (1 - open) * 0.22, b.load[2] + (1 - open) * 0.12);
+    }
 
     this.right.position.set(...spec.grip as [number, number, number]);
     this.right.rotation.x = -spec.lean;
@@ -246,8 +257,9 @@ export class Hands {
     // Reloading always uses the wrapped hand: it pulls the magazine or feeds shells.
     const take = grab > 0.5 ? this.cup : hold;
     if (grab > 0) {
-      if (g.def.perShell) this.tmp.set(-0.012, -0.05 - (1 - open) * 0.17, 0.0 + (1 - open) * 0.1);
-      else this.tmp.set(0.004, -0.115 - magOut * 0.26, (spec.hold === "cup" ? 0.052 : -0.085) + magOut * 0.05);
+      if (b) this.tmp.copy(m.mag.position).setZ(m.mag.position.z + 0.035);
+      else if (g.def.perShell) this.tmp.set(-0.012, -0.05 - (1 - open) * 0.17, 0.0 + (1 - open) * 0.1);
+      else { const h = spec.mag ?? [0.004, -0.115, spec.hold === "cup" ? 0.052 : -0.085]; this.tmp.set(h[0], h[1] - magOut * 0.26, h[2] + magOut * 0.05); }
       if (magOut >= 0.94) this.tmp.y -= 0.03;
       this.at.lerp(this.tmp, smooth(grab));
     }

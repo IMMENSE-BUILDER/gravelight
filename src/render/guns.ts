@@ -23,6 +23,10 @@ export interface GunSpec {
   grip: V3; lean: number;
   /** Where the left hand holds, and how: `cup` round the right fist, `fore` under the barrel. */
   support: V3; hold: "cup" | "fore";
+  /** Where the left hand takes the magazine. Unset uses the long-magazine default. */
+  mag?: V3;
+  /** A barrel that tips open to load: its hinge, how far it opens in radians, and where the shell goes in. The `mag` group is that shell. */
+  breech?: { hinge: V3; tilt: number; load: V3 };
   /** `hand` is worked by the right hand after each shot, `pump` by the left. */
   action: "slide" | "bolt" | "pump" | "hand";
   /** Travel of the moving part in metres. */
