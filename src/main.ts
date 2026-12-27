@@ -74,7 +74,7 @@ function pause(): void {
   menu.show("pause");
 }
 
-let last = 0, bank = 0, clock = 0, overIn = 0;
+let last = 0, bank = 0, clock = 0, overIn = 0, record = false;
 function frame(now: number): void {
   requestAnimationFrame(frame);
   const real = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.1, real);
@@ -91,7 +91,10 @@ function frame(now: number): void {
         view.handle(e, sim);
         audio.handle(e, sim);
         hud.handle(e, input.device);
-        if (e.type === "death") overIn = 2.4;
+        if (e.type === "death") {
+          overIn = 2.4;
+          record = recordRun({ tide: sim.tide, kills: sim.player.kills, points: sim.player.earned });
+        }
       }
       sim.events.length = 0;
     }
@@ -100,7 +103,7 @@ function frame(now: number): void {
       state = "over";
       input.setActive(false);
       hud.show(false);
-      menu.show("over", sim, recordRun({ tide: sim.tide, kills: sim.player.kills, points: sim.player.earned }));
+      menu.show("over", sim, record);
     }
   }
   if (state !== "paused") {
