@@ -25,7 +25,7 @@ export class Fx {
   private readonly grow = new Float32Array(N);
   private readonly cases: THREE.InstancedMesh;
   private readonly caseMat = new THREE.MeshStandardMaterial({ color: 0xb98a3c, metalness: 0.9, roughness: 0.3 });
-  private readonly shells = Array.from({ length: CASES }, () => ({ p: new THREE.Vector3(0, -9, 0), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), t: 0, s: 1 }));
+  private readonly shells = Array.from({ length: CASES }, () => ({ p: new THREE.Vector3(0, -9, 0), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), t: 0, s: 1, rang: false }));
   private shell = 0;
   private readonly tracers: THREE.InstancedMesh;
   private readonly rays = Array.from({ length: TRACERS }, () => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), t: 0 }));
@@ -152,7 +152,7 @@ export class Fx {
   /** Throws a spent case out of the gun. */
   eject(p: THREE.Vector3, right: THREE.Vector3, big: boolean): void {
     const c = this.shells[this.shell++ % CASES], r = Math.random;
-    c.p.copy(p); c.v.copy(right).multiplyScalar(1.7 + r() * 0.9); c.v.y += 1.6 + r() * 0.8; c.t = 7; c.s = big ? 1.9 : 1;
+    c.p.copy(p); c.v.copy(right).multiplyScalar(1.7 + r() * 0.9); c.v.y += 1.6 + r() * 0.8; c.t = 7; c.rang = false; c.s = big ? 1.9 : 1;
     c.r.set(r() * 6, r() * 6, r() * 6); c.w.set(r() * 30 - 15, r() * 30 - 15, r() * 24);
   }
 
@@ -278,7 +278,8 @@ export class Fx {
       c.r.x += c.w.x * dt; c.r.y += c.w.y * dt; c.r.z += c.w.z * dt;
       const rest = this.ground(c.p.x, c.p.z) + 0.007 * c.s;
       if (c.p.y < rest) {
-        if (c.v.y < -1) this.onCase(c.p.x, c.p.z, c.s > 1);
+        if (!c.rang) this.onCase(c.p.x, c.p.z, c.s > 1);
+        c.rang = true;
         c.p.y = rest; c.v.y = c.v.y < -0.7 ? c.v.y * -0.36 : 0; c.v.x *= 0.55; c.v.z *= 0.55; c.w.multiplyScalar(0.45);
         if (!c.v.y) { c.w.set(0, 0, 0); c.r.set(Math.PI / 2, c.r.y, 0, "YXZ"); }
       }
