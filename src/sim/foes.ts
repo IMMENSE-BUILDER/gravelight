@@ -220,7 +220,7 @@ function boss(sim: Sim, z: Zombie, dt: number, dx: number, dz: number, d: number
         m.kx += z.ax * 1.2 + z.az * 1.5;
         m.kz += z.az * 1.2 - z.ax * 1.5;
       }
-      if (!z.swiped && d < 1.2) {
+      if (!z.swiped && d < 1.2 && sight(sim, z)) {
         z.swiped = true;
         sim.hurt(rush.damage, z.x, z.z);
         sim.player.vx += z.ax * 12;

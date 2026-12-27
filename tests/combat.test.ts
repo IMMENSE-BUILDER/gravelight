@@ -281,6 +281,18 @@ describe("boss tides", () => {
     expect(slam(0)).toBeLessThan(100);
     expect(slam(1)).toBe(100);
   });
+  it("a charge does not hit through a wall", () => {
+    const hurt = (wall: boolean) => {
+      const { s, run, foe } = arena(6), m = foe("boss", 1.15), z = s.player.z - 0.55;
+      if (wall) s.map.solids.push({ ...s.map.solids[0], x0: s.player.x - 2, x1: s.player.x + 2, z0: z - 0.05, z1: z + 0.05, y0: 0, y1: 3, shot: true, enabled: true });
+      begin(s, m, "rush");
+      Object.assign(m, { ax: 0, az: 1 });
+      run(STEP);
+      return s.player.hp < 100;
+    };
+    expect(hurt(false)).toBe(true);
+    expect(hurt(true)).toBe(false);
+  });
   it("a charge into a wall leaves him dazed and open", () => {
     const { s, run, foe, warned } = arena(6), m = foe("boss", 6);
     run(BOSS.rush.wind * 0.8);
