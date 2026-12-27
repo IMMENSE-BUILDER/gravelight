@@ -353,6 +353,24 @@ describe("wading zombies", () => {
     run(s, STEP, { ...aim, fire: true });
     expect(z.hp).toBeLessThan(z.maxHp);
   });
+
+  it("are covered by the side of the jetty", () => {
+    const hurt = (x: number) => {
+      const s = quiet();
+      openAll(s);
+      s.tide = 1;
+      const z = s.spawn("walk");
+      Object.assign(z, { x, z: -26, y: -0.9, state: "approach", speed: 0 });
+      Object.assign(s.player, { x: 20, z: -21.6 });
+      const d = Math.hypot(x - 20, 4.4);
+      const aim = { yaw: Math.atan2(20 - x, 4.4), pitch: Math.atan2(-0.4 - 1.62, d), ads: true };
+      run(s, 0.5, aim);
+      run(s, STEP, { ...aim, fire: true });
+      return z.hp < z.maxHp;
+    };
+    expect(hurt(23)).toBe(true);
+    expect(hurt(25)).toBe(false);
+  });
 });
 
 describe("drops", () => {

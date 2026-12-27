@@ -4,7 +4,7 @@ import {
   type DropId, type Gait, type PerkId, type WeaponDef, type WeaponId,
 } from "./balance";
 import { clearLine, pushOut, rayColumn, raySphere, rayWorld } from "./collide";
-import { areaAt, buildMap, groundAt, shotFloor, type DoorDef, type GameMap, type StationDef, type WindowDef, type ZoneId } from "./map";
+import { areaAt, buildMap, groundAt, WADE, type DoorDef, type GameMap, type StationDef, type WindowDef, type ZoneId } from "./map";
 import { Nav } from "./nav";
 import { Objectives, type Beat, type Task } from "./objectives";
 import { Rng } from "./rng";
@@ -392,8 +392,8 @@ export class Sim {
       const yaw = p.yaw + Math.cos(a) * r, pitch = p.pitch + p.recoil + Math.sin(a) * r;
       const c = Math.cos(pitch);
       const dx = -Math.sin(yaw) * c, dy = Math.sin(pitch), dz = -Math.cos(yaw) * c;
-      const down = dy < 0 ? -eye / dy : 0;
-      const wall = rayWorld(p.x, eye, p.z, dx, dy, dz, 80, this.map.solids, shotFloor(this.map, p.x + dx * down, p.z + dz * down));
+      const ground = rayWorld(p.x, eye, p.z, dx, dy, dz, 80, this.map.ground, WADE);
+      const wall = rayWorld(p.x, eye, p.z, dx, dy, dz, ground, this.map.solids, WADE);
       const found = this.zombies
         .map((z) => ({ z, ...this.rayZombie(z, dx, dy, dz) }))
         .filter((f) => f.t < wall)

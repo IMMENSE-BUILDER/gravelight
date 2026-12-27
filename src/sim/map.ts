@@ -41,6 +41,8 @@ export interface TrapDef { id: string; name: string; kind: "shock" | "steam"; co
 export interface FuseSpot { x: number; z: number; area: string }
 export interface GameMap {
   solids: Solid[];
+  /** Everything standing above the sea bed, down to its sides: the land, the jetty and the boardwalk. */
+  ground: Solid[];
   areas: Area[];
   ramps: Ramp[];
   windows: WindowDef[];
@@ -66,9 +68,6 @@ export const WADE = -0.9;
 export const within = (r: Rect, x: number, z: number): boolean => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
 
 export const areaAt = (map: GameMap, x: number, z: number): Area | undefined => map.areas.find((a) => within(a, x, z));
-
-/** Height at which a shot that misses everything hits the ground. */
-export const shotFloor = (map: GameMap, x: number, z: number): number => (z < -18 && !areaAt(map, x, z) ? WADE : 0);
 
 /** Floor height. Every point has exactly one, so navigation stays a flat grid. */
 export function groundAt(map: GameMap, x: number, z: number): number {
@@ -274,6 +273,11 @@ export function buildMap(): GameMap {
 
   return {
     solids,
+    ground: [
+      { x0: -200, z0: -18, x1: 200, z1: 200 },
+      { x0: 24, z0: -36, x1: 38, z1: -18 },
+      { x0: 13, z0: -22, x1: 24, z1: -18 },
+    ].map((r): Solid => ({ ...r, y0: WADE, y1: 0, kind: "deck", shot: true, enabled: true, walk: true })),
     windows,
     ramps,
     areas: [
