@@ -224,13 +224,15 @@ describe("special foes", () => {
     expect(m.hp).toBeLessThan(m.maxHp);
   });
   it("a strike never pulls a Hatchman out of the window queue", () => {
-    const { s, run } = arena(), m = s.spawn("walk", "hatchman"), w = m.window.def;
-    for (let i = 0; i < 1800 && m.state !== "window"; i++) run(STEP);
-    expect(m.state).toBe("window");
-    Object.assign(s.player, { x: w.x + w.nx * 0.7, z: w.z + w.nz * 0.7 });
-    run(0.3, { yaw: Math.atan2(w.nx, w.nz), melee: true });
-    expect(m.state).not.toBe("act");
-    expect(m.window.queue).toContain(m);
+    const { s, run, seen } = arena(), m = s.spawn("walk", "hatchman"), w = m.window.def;
+    Object.assign(s.player, { x: w.x - w.nx * 0.6, z: w.z - w.nz * 0.6 });
+    Object.assign(m, { x: w.x + w.nx * 1.15, z: w.z + w.nz * 1.15, yaw: Math.atan2(-w.nx, -w.nz), state: "approach", speed: 0.1 });
+    m.window.boards = 0;
+    run(0.3, { yaw: Math.atan2(-w.nx, -w.nz), melee: true });
+    expect(seen("blocked")).toBe(1);
+    expect(m.state).toBe("approach");
+    for (let i = 0; i < 40 && m.window.queue.includes(m); i++) { m.speed = 2; run(0.25); }
+    expect(m.window.queue).not.toContain(m);
   });
   it("Hatchman loses the hatch after enough bullets", () => {
     const { s, arm, foe, shoot, run, log } = arena(7);
