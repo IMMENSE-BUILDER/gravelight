@@ -326,3 +326,18 @@ describe("walls", () => {
     expect(s.prompt?.text).toBe("Take the fuse");
   });
 });
+
+describe("wading zombies", () => {
+  it("can be shot in the legs from the jetty", () => {
+    const s = quiet(), w = s.barriers.find((b) => b.def.zone === "jetty" && b.def.nz < 0)!;
+    openAll(s);
+    s.tide = 1;
+    const z = s.spawn("walk");
+    Object.assign(z, { x: w.def.x, z: w.def.z - 4, y: w.def.out, state: "approach", speed: 0 });
+    Object.assign(s.player, { x: w.def.x, z: w.def.z + 0.6 });
+    const aim = { pitch: Math.atan2(-0.35 - 1.62, 4.6), ads: true };
+    run(s, 0.5, aim);
+    run(s, STEP, { ...aim, fire: true });
+    expect(z.hp).toBeLessThan(z.maxHp);
+  });
+});

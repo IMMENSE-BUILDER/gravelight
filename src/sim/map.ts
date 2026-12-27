@@ -60,10 +60,15 @@ export interface GameMap {
 
 export const DECK_H = 1.6;
 export const RAIL_H = 1.05;
+/** Sea bed beside the jetty, where the drowned wade in. */
+export const WADE = -0.9;
 
 export const within = (r: Rect, x: number, z: number): boolean => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
 
 export const areaAt = (map: GameMap, x: number, z: number): Area | undefined => map.areas.find((a) => within(a, x, z));
+
+/** Height at which a shot that misses everything hits the ground. */
+export const shotFloor = (map: GameMap, x: number, z: number): number => (z < -18 && !areaAt(map, x, z) ? WADE : 0);
 
 /** Floor height. Every point has exactly one, so navigation stays a flat grid. */
 export function groundAt(map: GameMap, x: number, z: number): number {
@@ -166,7 +171,7 @@ export function buildMap(): GameMap {
   win("yard", 38, -1, 1, 0);
   win("yard", 27, 18, 0, 1, { y: DECK_H, out: DECK_H });
   win("yard", 34, 18, 0, 1, { y: DECK_H, out: DECK_H });
-  const wade = { out: -0.9 };
+  const wade = { out: WADE };
   win("jetty", 24, -26, -1, 0, wade);
   win("jetty", 38, -27, 1, 0, wade);
   win("jetty", 27, -36, 0, -1, wade);

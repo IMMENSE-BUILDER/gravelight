@@ -34,10 +34,10 @@ export function pushOut(p: P2, r: number, solids: readonly Solid[]): void {
 /** Distance along a unit ray to the first solid that stops shots, or `max`. */
 export function rayWorld(
   ox: number, oy: number, oz: number, dx: number, dy: number, dz: number,
-  max: number, solids: readonly Solid[],
+  max: number, solids: readonly Solid[], floor = 0,
 ): number {
   let best = max;
-  if (dy < 0) best = Math.min(best, -oy / dy);
+  if (dy < 0) best = Math.min(best, (floor - oy) / dy);
   for (const s of solids) {
     if (!s.enabled || !s.shot) continue;
     let t0 = 0, t1 = best;
