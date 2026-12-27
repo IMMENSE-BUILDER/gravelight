@@ -123,7 +123,7 @@ export class Sim {
   private spawnIn = 0;
   navIn = 0;
   private repairT = 0;
-  private boardPoints = 0;
+  boardPoints = 0;
   private dropsThisTide = 0;
   dropChance = 0.02;
   nextId = 1;

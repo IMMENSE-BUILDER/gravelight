@@ -36,7 +36,7 @@ export const SECTIONS: Record<string, Section> = {
     required: true,
     write: (s) => ({
       rng: s.rng.s, time: s.time, tide: s.tide, rest: s.rest, nextId: s.nextId, dropChance: s.dropChance,
-      fury: s.furyT, double: s.doubleT, pressure: s.pressure, navIn: s.navIn, doors: [...s.openDoors], boards: s.barriers.map((b) => b.boards),
+      fury: s.furyT, double: s.doubleT, pressure: s.pressure, navIn: s.navIn, boardPoints: s.boardPoints, doors: [...s.openDoors], boards: s.barriers.map((b) => b.boards),
       drops: s.drops.map(({ id, type, x, z, life }) => ({ id, type, x, z, life })),
     }),
     read(s, v) {
@@ -50,6 +50,7 @@ export const SECTIONS: Record<string, Section> = {
       s.doubleT = num(v.double, 0, 60, 0);
       s.pressure = num(v.pressure, 0, 1, 0);
       s.navIn = num(v.navIn, 0, 1, 0);
+      s.boardPoints = num(v.boardPoints, 0, BIG, 0);
       const doors = list(v.doors);
       for (const d of s.map.doors) if (doors.includes(d.id)) s.openDoor(d.id);
       const boards = list(v.boards);

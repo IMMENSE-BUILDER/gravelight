@@ -32,6 +32,11 @@ describe("saved runs", () => {
     expect(b.openDoors).toEqual(a.openDoors);
     expect(play(b)).toEqual(play(a));
   });
+  it("keep the repair pay limit of the current tide", () => {
+    const s = calmAfter(1);
+    s.boardPoints = 100;
+    expect(readRun(clone(writeRun(s, 42, setup, null, 0)))!.sim.boardPoints).toBe(100);
+  });
   it("are only taken between tides", () => {
     const s = new Sim(1);
     expect(canSave(s)).toBe(false);
