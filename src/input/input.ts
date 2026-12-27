@@ -70,6 +70,7 @@ export class Input {
     addEventListener("mousemove", (e) => {
       if (!this.active || !document.pointerLockElement) return;
       if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
+      if (e.movementX || e.movementY) this.device = "keys";
       this.look(e.movementX * 0.0021, e.movementY * 0.0021);
     });
     addEventListener("wheel", () => { if (this.active) { this.code("Wheel"); this.up("Wheel"); } }, { passive: true });
