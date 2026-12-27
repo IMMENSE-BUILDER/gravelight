@@ -65,7 +65,8 @@ export class View {
   private preset = PRESETS.medium;
   private scale = 1;
   private slow = 0;
-  private recoil = 0;
+  /** Upward kick in radians. Added to the aim too, so shots land where the view points. */
+  recoil = 0;
   private shake = 0;
   private hurt = 0;
   private white = 0;

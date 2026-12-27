@@ -86,7 +86,9 @@ function frame(now: number): void {
     while (bank >= STEP) {
       bank -= STEP;
       view.mark(sim);
-      sim.step(input.read());
+      const aim = input.read();
+      aim.pitch += view.recoil;
+      sim.step(aim);
       for (const e of sim.events) {
         view.handle(e, sim);
         audio.handle(e, sim);
